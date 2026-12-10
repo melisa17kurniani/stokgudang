@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StokGudang — MC 168 Foodcourt</title>
+<meta name="theme-color" content="#1b1640">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StokGudang">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --txt:#f4f2ff; --mut:rgba(228,224,255,.62); --line:rgba(255,255,255,.14);
+  --a1:#8b5cf6; --a2:#22d3ee; --a3:#f472b6; --ok:#34d399; --warn:#fbbf24; --bad:#fb7185;
+  --r:20px; --safe-b:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;color:var(--txt);background:#120f2e;font-size:14px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:
+  radial-gradient(1200px 700px at 10% -10%,#3b1f8f 0%,transparent 60%),
+  radial-gradient(900px 600px at 110% 10%,#0e5a7a 0%,transparent 55%),
+  radial-gradient(900px 700px at 50% 120%,#6b1d5e 0%,transparent 60%),
+  linear-gradient(160deg,#140f35,#0d1030 60%,#1a0f2e)}
+.bg i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:float 22s ease-in-out infinite}
+.bg .b1{width:520px;height:520px;background:#7c3aed;top:-120px;left:-80px}
+.bg .b2{width:460px;height:460px;background:#06b6d4;bottom:-160px;right:-100px;animation-delay:-7s}
+.bg .b3{width:380px;height:380px;background:#ec4899;top:40%;left:45%;opacity:.35;animation-delay:-14s}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(60px,40px) scale(1.08)}66%{transform:translate(-40px,30px) scale(.95)}}
+.glass{position:relative;background:linear-gradient(140deg,rgba(255,255,255,.13),rgba(255,255,255,.04));
+  -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);
+  border:1px solid rgba(255,255,255,.16);border-radius:var(--r);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.04),0 18px 50px -12px rgba(0,0,0,.45)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(120deg,rgba(255,255,255,.18),transparent 28%,transparent 72%,rgba(255,255,255,.06))}
+h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:15px;font-weight:700}
+.mut{color:var(--mut)} .small{font-size:12px} .r{text-align:right}
+.grad{background:linear-gradient(90deg,#c4b5fd,#67e8f9,#f9a8d4);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* layout */
+.shell{display:flex;min-height:100vh}
+.side{width:252px;flex:none;margin:14px;padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:14px;height:calc(100vh - 28px);overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:0 6px 20px -4px rgba(139,92,246,.7)}
+.brand b{font-size:15px;display:block} .brand span{font-size:11px;color:var(--mut)}
+.nav{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:13px;color:var(--mut);cursor:pointer;font-weight:600;transition:.2s;border:1px solid transparent;user-select:none}
+.nav:hover{color:var(--txt);background:rgba(255,255,255,.06)}
+.nav.on{color:#fff;background:linear-gradient(120deg,rgba(139,92,246,.45),rgba(34,211,238,.22));border-color:rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.nav svg{width:18px;height:18px;flex:none}
+.side .sp{flex:1}
+.who{padding:12px;border-radius:14px;background:rgba(255,255,255,.06);display:flex;gap:10px;align-items:center}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:linear-gradient(135deg,var(--a3),var(--a1))}
+.main{flex:1;min-width:0;padding:22px 22px 40px 8px}
+.top{display:none}
+.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.ph p{color:var(--mut);margin-top:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.card{padding:18px;margin-bottom:16px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g2{grid-template-columns:repeat(2,1fr)}
+.kpi{padding:16px 18px}
+.kpi .l{color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.kpi .v{font-size:26px;font-weight:800;margin-top:6px;letter-spacing:-.02em}
+.kpi .s{font-size:12px;color:var(--mut);margin-top:2px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ok);font-weight:600}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(52,211,153,.7);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+
+/* form */
+label.f{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600;color:var(--mut)}
+input,select,textarea{font:inherit;color:var(--txt);background:rgba(10,8,30,.35);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none;transition:.2s;width:100%;min-width:0}
+input:focus,select:focus,textarea:focus{border-color:rgba(167,139,250,.8);box-shadow:0 0 0 3px rgba(139,92,246,.25)}
+select option{background:#1d1847;color:#fff}
+input[type=checkbox]{width:auto;accent-color:var(--a1)}
+.fr{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end}
+.btn{font:inherit;font-weight:700;border:1px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;border-radius:12px;padding:10px 16px;
+  background:linear-gradient(120deg,var(--a1),#6366f1 50%,var(--a2));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 22px -8px rgba(139,92,246,.8);
+  display:inline-flex;align-items:center;gap:8px;white-space:nowrap;transition:.15s}
+.btn:hover{filter:brightness(1.1)} .btn:active{transform:scale(.97)} .btn:disabled{opacity:.5;cursor:wait}
+.btn.ghost{background:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.btn.ok{background:linear-gradient(120deg,#059669,#34d399)} .btn.bad{background:linear-gradient(120deg,#be123c,#fb7185)}
+.btn.sm{padding:6px 10px;font-size:12px;border-radius:10px}
+.btn svg{width:16px;height:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:5px;border-radius:16px;background:rgba(0,0,0,.18);border:1px solid var(--line);margin-bottom:16px;width:fit-content;max-width:100%}
+.tab{padding:9px 14px;border-radius:12px;cursor:pointer;font-weight:700;color:var(--mut);font-size:13px}
+.tab.on{color:#fff;background:linear-gradient(120deg,rgba(139,92,246,.6),rgba(34,211,238,.35));box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+
+/* table */
+.tw{overflow:auto;border-radius:14px;border:1px solid var(--line);max-height:68vh;background:rgba(5,4,20,.18)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{position:sticky;top:0;z-index:1;background:rgba(36,30,80,.96);text-align:left;padding:10px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);white-space:nowrap}
+.tbl td{padding:9px 12px;border-top:1px solid rgba(255,255,255,.06);white-space:nowrap}
+.tbl tr:hover td{background:rgba(255,255,255,.04)}
+.tbl td.wrap{white-space:normal;min-width:200px}
+.tbl tfoot td{font-weight:800;background:rgba(36,30,80,.9);position:sticky;bottom:0}
+.empty{padding:40px;text-align:center;color:var(--mut)}
+.bd{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid transparent}
+.bd.ok{background:rgba(52,211,153,.15);color:#6ee7b7;border-color:rgba(52,211,153,.3)}
+.bd.warn{background:rgba(251,191,36,.15);color:#fcd34d;border-color:rgba(251,191,36,.3)}
+.bd.bad{background:rgba(251,113,133,.15);color:#fda4af;border-color:rgba(251,113,133,.3)}
+.bd.info{background:rgba(34,211,238,.13);color:#67e8f9;border-color:rgba(34,211,238,.3)}
+.bd.vio{background:rgba(139,92,246,.18);color:#c4b5fd;border-color:rgba(139,92,246,.35)}
+.bd.mut{background:rgba(255,255,255,.07);color:var(--mut)}
+.pos{color:#6ee7b7} .neg{color:#fda4af}
+
+/* lines */
+.line{display:grid;grid-template-columns:1fr 110px 130px 120px 40px;gap:10px;align-items:center;padding:10px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);margin-bottom:8px}
+.line .av2{font-size:12px;color:var(--mut)}
+.x{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(251,113,133,.12);color:#fda4af;cursor:pointer;font-size:18px}
+
+/* login */
+.login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.lcard{width:100%;max-width:410px;padding:34px 30px}
+.lcard .logo{width:56px;height:56px;border-radius:18px;margin-bottom:18px}
+.demo{margin-top:18px;padding:12px 14px;border-radius:14px;background:rgba(34,211,238,.08);border:1px dashed rgba(34,211,238,.35);font-size:12px;line-height:1.7}
+
+/* modal & toast */
+#modal{display:none} #modal.on{display:block}
+.mbg{position:fixed;inset:0;z-index:50;background:rgba(5,3,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;animation:fade .2s}
+.mcard{width:100%;max-width:640px;max-height:90vh;overflow:auto;padding:22px;background:linear-gradient(140deg,rgba(45,36,100,.92),rgba(20,18,55,.94))}
+.mcard.wide{max-width:1100px}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+#toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center}
+.tst{padding:12px 18px;border-radius:14px;font-weight:600;animation:fade .2s;max-width:90vw}
+.tst.err{border-color:rgba(251,113,133,.5)}
+.spin{width:22px;height:22px;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:sp 0.8s linear infinite;margin:40px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.bar{height:8px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:10px}
+.bar>i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--a1),var(--a2))}
+
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:1fr 1fr}}
+@media (max-width:900px){
+  .side{position:fixed;z-index:40;left:0;top:0;margin:0;height:100%;border-radius:0 22px 22px 0;transform:translateX(-105%);transition:transform .25s;background:linear-gradient(160deg,rgba(40,32,95,.97),rgba(18,16,50,.97))}
+  .side.open{transform:none}
+  .scrim{position:fixed;inset:0;z-index:39;background:rgba(0,0,0,.4);display:none}.scrim.on{display:block}
+  .main{padding:12px 12px 40px}
+  .top{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:14px;position:sticky;top:8px;z-index:30}
+  .top .ham{background:none;border:none;color:#fff;padding:4px;cursor:pointer}
+  .g3,.g2{grid-template-columns:1fr}
+  .line{grid-template-columns:1fr 1fr;}
+  .line .bsel{grid-column:1/-1}
+  h1{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div class="bg"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+<div id="app"></div>
+<div id="modal"></div>
+<div id="toast"></div>
+<datalist id="dlBarang"></datalist>
+
+<script src="core.js"></script>
+<script src="data-barang-mc168.js"></script>
+<script>
+'use strict';
+/* =================== util =================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => (n === '' || n == null || isNaN(n)) ? (n ?? '') : Number(n).toLocaleString('id-ID', { maximumFractionDigits: 3 });
+const rp = n => 'Rp ' + Math.round(+n || 0).toLocaleString('id-ID');
+const today = () => CORE.today();
+const firstOfMonth = () => today().slice(0, 8) + '01';
+const LN = k => CORE.LOKASI_NAMA[k] || k || '';
+const ALLR = ['admin', 'supervisor', 'kepala_gudang'], SUP = ['admin', 'supervisor'], GDG = ['admin', 'kepala_gudang'];
+const ROLE_NAMA = { admin: 'Administrator', supervisor: 'Supervisor', kepala_gudang: 'Kepala Gudang' };
+const can = roles => ST.user && roles.includes(ST.user.role);
+
+const IC = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  card: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>',
+  check: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  sync: '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
+  tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1M16 3.1a4 4 0 0 1 0 7.8M22 21v-1a6 6 0 0 0-4-5.6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/>',
+  xl: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l4 5M13 13l-4 5"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
+};
+const ic = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ''}</svg>`;
+
+function toast(msg, err) {
+  const t = document.createElement('div');
+  t.className = 'tst glass' + (err ? ' err' : '');
+  t.innerHTML = (err ? '⚠️ ' : '✅ ') + esc(msg);
+  $('#toast').appendChild(t);
+  setTimeout(() => t.remove(), err ? 5000 : 2800);
+}
+function modal(html, opt = {}) {
+  const m = $('#modal');
+  m.innerHTML = `<div class="mbg"><div class="mcard glass ${opt.wide ? 'wide' : ''}">${html}</div></div>`;
+  m.classList.add('on');
+  $('.mbg', m).addEventListener('click', e => { if (e.target.classList.contains('mbg')) closeModal(); });
+  $$('[data-close]', m).forEach(b => b.onclick = closeModal);
+  return $('.mcard', m);
+}
+function closeModal() { $('#modal').classList.remove('on'); $('#modal').innerHTML = ''; }
+async function busy(btn, fn) {
+  const t = btn.innerHTML; btn.disabled = true; btn.innerHTML = 'Memproses…';
+  try { return await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; btn.innerHTML = t; }
+}
+
+/* =================== konfigurasi & API =================== */
+const CFG = {
+  get url() { return localStorage.getItem('sa_url') || ''; },
+  set url(v) { v ? localStorage.setItem('sa_url', v.trim()) : localStorage.removeItem('sa_url'); }
+};
+const ST = { token: localStorage.getItem('sa_tok'), user: JSON.parse(localStorage.getItem('sa_user') || 'null'), meta: null, page: 'dashboard', timer: null, exp: null };
+
+const DemoDB = (() => {
+  let st = JSON.parse(localStorage.getItem('sa_demo') || 'null') || { t: {}, s: {} };
+  let dirty = false;
+  const save = () => { if (!dirty) { dirty = true; setTimeout(() => { dirty = false; localStorage.setItem('sa_demo', JSON.stringify(st)); }, 0); } };
+  return {
+    read: n => (st.t[n] || []).map((o, i) => Object.assign({ _row: i }, o)),
+    append(n, objs) { st.t[n] = (st.t[n] || []).concat(objs.map(o => { const c = {}; CORE.SCHEMA[n].forEach(k => c[k] = o[k] === undefined ? '' : o[k]); return c; })); save(); },
+    update(n, pred, patch) { let c = 0; (st.t[n] || []).forEach((o, i) => { const r = Object.assign({ _row: i }, o); if (pred(r)) { Object.assign(o, typeof patch === 'function' ? patch(r) : patch); c++; } }); save(); return c; },
+    replaceAll(n, h, rows) { st.t[n] = rows; save(); },
+    getSession: t => st.s[t] || null,
+    putSession(t, u) { st.s[t] = u; save(); },
+    delSession(t) { delete st.s[t]; save(); },
+    uuid: () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/-/g, ''),
+    reset() { st = { t: {}, s: {} }; localStorage.removeItem('sa_demo'); }
+  };
+})();
+
+async function api(action, p = {}) {
+  const req = Object.assign({}, p, { action, token: ST.token });
+  let res;
+  if (CFG.url) {
+    let r;
+    try { r = await fetch(CFG.url, { method: 'POST', body: JSON.stringify(req), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }); }
+    catch (e) { throw new Error('Tidak bisa terhubung ke server. Cek internet.'); }
+    res = await r.json();
+  } else {
+    await new Promise(r => setTimeout(r, 60));
+    res = JSON.parse(JSON.stringify(CORE.handle(DemoDB, req)));
+  }
+  if (!res.ok) { if (res.code === 'AUTH') { logout(true); } throw new Error(res.error); }
+  return res.data;
+}
+
+function seedDemo() {
+  if (DemoDB.read('Users').length) return;
+  const tok = CORE.handle(DemoDB, { action: 'login', username: 'admin', password: 'admin123' }).data.token;
+  const h = (a, p) => { const r = CORE.handle(DemoDB, Object.assign({}, p, { action: a, token: tok })); if (!r.ok) console.warn(a, r.error); return r.data; };
+  h('saveUser', { username: 'supervisor', nama: 'Supervisor Outlet', role: 'supervisor', password: 'super123' });
+  h('saveUser', { username: 'gudang', nama: 'Kepala Gudang', role: 'kepala_gudang', password: 'gudang123' });
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const items = (window.SEED_BARANG || []).map(b => Object.assign({}, b, b.tipe === 'STOK' ? { min_stok: 12, harga: Math.round((5 + rnd() * 55)) * 1000 } : {}));
+  h('saveBarang', { items });
+  const st = items.filter(b => b.tipe === 'STOK').slice(0, 90);
+  for (let d = 9; d >= 1; d--) {
+    const dt = new Date(); dt.setDate(dt.getDate() - d);
+    const tg = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    const pick = n => Array.from({ length: n }, () => st[Math.floor(rnd() * st.length)]).filter((v, i, a) => a.indexOf(v) === i);
+    h('addTransaksi', { jenis: 'MASUK', tanggal: tg, ke: 'GUDANG_UTAMA', supplier: ['PT Multi Bintang', 'CV Sumber Minuman', 'PT Delta Djakarta'][d % 3], ref_nota: 'PO-' + (1000 + d), items: pick(14).map(b => ({ kode: b.kode, qty: 24 * (1 + Math.floor(rnd() * 4)), harga: b.harga })) });
+    const s = h('stok', {});
+    const ada = s.filter(x => x.GUDANG_UTAMA > 10);
+    const tr = ada.slice(0, 10).map(x => ({ kode: x.kode, qty: Math.min(x.GUDANG_UTAMA - 2, 6 + Math.floor(rnd() * 18)) }));
+    h('addTransaksi', { jenis: 'TRANSFER', tanggal: tg, dari: 'GUDANG_UTAMA', ke: 'BAR', items: tr, keterangan: 'Permintaan bar' });
+    const tb = ada.slice(10, 14).map(x => ({ kode: x.kode, qty: Math.min(x.GUDANG_UTAMA - 2, 6) }));
+    if (tb.length) h('addTransaksi', { jenis: 'TRANSFER', tanggal: tg, dari: 'GUDANG_UTAMA', ke: 'GUDANG_BELAKANG', items: tb });
+    const s2 = h('stok', {}).filter(x => x.BAR > 3).slice(0, 8);
+    if (s2.length) h('addTransaksi', { jenis: 'PEMAKAIAN', tanggal: tg, dari: 'BAR', items: s2.map(x => ({ kode: x.kode, qty: Math.max(1, Math.floor(x.BAR * (0.3 + rnd() * 0.4))) })), keterangan: 'Penjualan harian' });
+    if (d % 4 === 0 && s2[0]) h('addTransaksi', { jenis: 'WASTE', tanggal: tg, dari: 'BAR', items: [{ kode: s2[0].kode, qty: 1 }], keterangan: 'Botol pecah' });
+  }
+  DemoDB.delSession(tok);
+}
+
+/* =================== export excel =================== */
+function exportXLSX(file, sheets) {
+  if (!window.XLSX) return toast('Library Excel belum termuat (butuh internet)', true);
+  const wb = XLSX.utils.book_new();
+  Object.entries(sheets).forEach(([name, { cols, rows }]) => {
+    const data = [cols.map(c => c.l)].concat(rows.map(r => cols.map(c => c.x ? c.x(r) : (r[c.k] ?? ''))));
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    ws['!cols'] = cols.map((c, i) => ({ wch: Math.min(48, Math.max(c.l.length + 2, ...data.slice(1, 200).map(r => String(r[i] ?? '').length + 1))) }));
+    XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+  });
+  XLSX.writeFile(wb, `${file}_${today()}.xlsx`);
+  toast('File Excel diunduh');
+}
+// kolom standar
+const C = {
+  lok: (k, l) => ({ k, l, x: r => LN(r[k]), f: v => esc(LN(v)) }),
+  num: (k, l) => ({ k, l, n: 1 }),
+  rp: (k, l) => ({ k, l, n: 1, f: v => rp(v) }),
+  jenis: { k: 'jenis', l: 'Jenis', x: r => (CORE.JENIS[r.jenis] || {}).label || r.jenis, f: v => jenisBadge(v) },
+};
+function jenisBadge(j) {
+  const m = { MASUK: 'ok', TRANSFER: 'info', PEMAKAIAN: 'vio', WASTE: 'bad', RETUR: 'warn', PENYESUAIAN: 'mut' };
+  return `<span class="bd ${m[j] || 'mut'}">${esc((CORE.JENIS[j] || {}).label || j)}</span>`;
+}
+function statusBadge(s) {
+  const m = { Aman: 'ok', Menipis: 'warn', Habis: 'bad', POSTED: 'ok', VOID: 'bad', MENUNGGU: 'warn', DISETUJUI: 'ok', DITOLAK: 'bad', COCOK: 'ok', SELISIH: 'bad', YA: 'ok', TIDAK: 'mut' };
+  return `<span class="bd ${m[s] || 'info'}">${esc(s)}</span>`;
+}
+function table(cols, rows, opt = {}) {
+  if (!rows.length) return `<div class="empty">${opt.empty || 'Tidak ada data'}</div>`;
+  const lim = opt.limit || 400;
+  const td = (c, r) => `<td class="${c.n ? 'r' : ''} ${c.w ? 'wrap' : ''}">${c.f ? c.f(r[c.k], r) : esc(c.n ? fmt(r[c.k]) : r[c.k])}</td>`;
+  return `<div class="tw"><table class="tbl"><thead><tr>${cols.map(c => `<th class="${c.n ? 'r' : ''}">${c.l}</th>`).join('')}</tr></thead>
+    <tbody>${rows.slice(0, lim).map(r => `<tr>${cols.map(c => td(c, r)).join('')}</tr>`).join('')}</tbody>
+    ${opt.foot ? `<tfoot><tr>${opt.foot}</tr></tfoot>` : ''}</table></div>
+    ${rows.length > lim ? `<div class="mut small" style="margin-top:8px">Menampilkan ${lim} dari ${rows.length} baris — gunakan Export Excel untuk semua data.</div>` : ''}`;
+}
+function head(title, sub, extra = '') {
+  return `<div class="ph"><div><h1>${title}</h1><p>${sub}</p></div><div class="acts">${extra}<button class="btn ghost" id="btnExp">${ic('xl', 16)} Export Excel</button></div></div>`;
+}
+function setExport(fn) { ST.exp = fn; const b = $('#btnExp'); if (b) b.onclick = () => ST.exp && ST.exp(); }
+const lokOpts = (sel, all) => (all ? `<option value="ALL">Semua Lokasi</option>` : '') + CORE.LOKASI.map(l => `<option value="${l}" ${l === sel ? 'selected' : ''}>${LN(l)}</option>`).join('');
+function stokBarang() { return (ST.meta.barang || []).filter(b => (b.tipe || 'STOK') === 'STOK' && b.aktif !== 'TIDAK'); }
+function fillDatalist() { $('#dlBarang').innerHTML = stokBarang().map(b => `<option value="${esc(b.kode + ' — ' + b.nama)}">`).join(''); }
+const kodeOf = v => String(v || '').split(' — ')[0].trim().toUpperCase();
+
+/* =================== navigasi =================== */
+const NAV = [
+  { id: 'dashboard', label: 'Dashboard', ic: 'home', roles: ALLR, fn: pgDashboard },
+  { id: 'input', label: 'Input Keluar / Masuk', ic: 'plus', roles: GDG, fn: pgInput },
+  { id: 'stok', label: 'Stok Realtime', ic: 'box', roles: ALLR, fn: pgStok },
+  { id: 'riwayat', label: 'Riwayat Transaksi', ic: 'list', roles: ALLR, fn: pgRiwayat },
+  { id: 'kartu', label: 'Kartu Stok', ic: 'card', roles: ALLR, fn: pgKartu },
+  { id: 'mutasi', label: 'Laporan Mutasi', ic: 'chart', roles: ALLR, fn: pgMutasi },
+  { id: 'opname', label: 'Stock Opname', ic: 'check', roles: ALLR, fn: pgOpname },
+  { id: 'rekon', label: 'Rekonsiliasi ERP', ic: 'sync', roles: SUP, fn: pgRekon },
+  { id: 'barang', label: 'Master Barang', ic: 'tag', roles: ALLR, fn: pgBarang },
+  { id: 'users', label: 'Pengguna', ic: 'users', roles: ['admin'], fn: pgUsers },
+  { id: 'log', label: 'Log Aktivitas', ic: 'clock', roles: SUP, fn: pgLog },
+  { id: 'akun', label: 'Akun & Pengaturan', ic: 'user', roles: ALLR, fn: pgAkun }
+];
+
+function renderShell() {
+  const u = ST.user;
+  $('#app').innerHTML = `<div class="shell">
+    <aside class="side glass" id="side">
+      <div class="brand"><div class="logo">${ic('box', 20)}</div><div><b>StokGudang</b><span>MC 168 Foodcourt</span></div></div>
+      ${NAV.filter(n => can(n.roles)).map(n => `<div class="nav" data-p="${n.id}">${ic(n.ic)}<span>${n.label}</span></div>`).join('')}
+      <div class="sp"></div>
+      <div class="who"><div class="av">${esc((u.nama || u.username)[0].toUpperCase())}</div><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis">${esc(u.nama || u.username)}</b><span class="mut small">${ROLE_NAMA[u.role]}${CFG.url ? '' : ' · DEMO'}</span></div></div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+    <main class="main">
+      <div class="top glass"><button class="ham" id="ham">${ic('menu', 22)}</button><b>StokGudang</b><span class="mut small" style="margin-left:auto">${ROLE_NAMA[u.role]}</span></div>
+      <div id="page"></div>
+    </main></div>`;
+  $$('.nav').forEach(n => n.onclick = () => go(n.dataset.p));
+  const tog = o => { $('#side').classList.toggle('open', o); $('#scrim').classList.toggle('on', o); };
+  $('#ham').onclick = () => tog(true); $('#scrim').onclick = () => tog(false);
+}
+async function go(p) {
+  const n = NAV.find(x => x.id === p && can(x.roles)) || NAV[0];
+  ST.page = n.id; ST.exp = null;
+  clearInterval(ST.timer); ST.timer = null;
+  $$('.nav').forEach(x => x.classList.toggle('on', x.dataset.p === n.id));
+  $('#side').classList.remove('open'); $('#scrim').classList.remove('on');
+  const el = $('#page'); el.innerHTML = '<div class="spin"></div>';
+  try { await n.fn(el); setExport(ST.exp); } catch (e) { el.innerHTML = `<div class="card glass empty">⚠️ ${esc(e.message)}</div>`; }
+  window.scrollTo(0, 0);
+}
+async function loadMeta() { ST.meta = await api('meta'); fillDatalist(); }
+
+/* =================== login =================== */
+function renderLogin() {
+  $('#app').innerHTML = `<div class="login"><div class="lcard glass">
+    <div class="logo">${ic('box', 28)}</div>
+    <h1>Selamat datang 👋</h1><p class="mut" style="margin:6px 0 22px">Tracking stok Gudang Utama → Bar & Gudang Belakang</p>
+    <form id="lf" class="grid" style="gap:14px">
+      <label class="f">Username<input id="lu" autocomplete="username" autocapitalize="none" required></label>
+      <label class="f">Password<input id="lp" type="password" autocomplete="current-password" required></label>
+      <button class="btn" style="justify-content:center;margin-top:4px">Masuk</button>
+    </form>
+    <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center">
+      <span class="small ${CFG.url ? 'live' : 'mut'}">${CFG.url ? 'Terhubung ke Google Sheet' : 'Mode demo (data lokal)'}</span>
+      <button class="btn ghost sm" id="srv">Server</button></div>
+    ${CFG.url ? '' : `<div class="demo"><b>Akun demo:</b><br>admin / admin123 · supervisor / super123 · gudang / gudang123<br><span class="mut">Master barang sudah terisi 562 item dari data Buka Nota MC 168. Atur URL server untuk menyambung ke Google Sheet.</span></div>`}
+  </div></div>`;
+  $('#lf').onsubmit = async e => {
+    e.preventDefault();
+    await busy($('#lf button'), async () => {
+      const d = await api('login', { username: $('#lu').value, password: $('#lp').value });
+      ST.token = d.token; ST.user = d.user;
+      localStorage.setItem('sa_tok', d.token); localStorage.setItem('sa_user', JSON.stringify(d.user));
+      await start();
+    });
+  };
+  $('#srv').onclick = serverDialog;
+}
+function serverDialog() {
+  const m = modal(`<div class="mh"><h2>URL Server Google Apps Script</h2><button class="btn ghost sm" data-close>Tutup</button></div>
+    <p class="mut small" style="margin-bottom:12px">Tempel URL Web App (akhiran <b>/exec</b>) dari deploy Apps Script. Kosongkan untuk mode demo.</p>
+    <input id="su" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(CFG.url)}">
+    <div class="acts" style="margin-top:14px"><button class="btn" id="ss">Simpan & Tes</button></div>`);
+  $('#ss', m).onclick = () => busy($('#ss', m), async () => {
+    const v = $('#su', m).value.trim();
+    if (v) { const r = await (await fetch(v)).json(); if (!r.ok) throw new Error('Server tidak merespons dengan benar'); }
+    CFG.url = v; logout(true); closeModal(); toast(v ? 'Server tersambung' : 'Kembali ke mode demo');
+  });
+}
+function logout(silent) {
+  if (!silent && ST.token) api('logout').catch(() => {});
+  ST.token = null; ST.user = null; localStorage.removeItem('sa_tok'); localStorage.removeItem('sa_user');
+  clearInterval(ST.timer); renderLogin();
+}
+async function start() {
+  if (!CFG.url) seedDemo();
+  if (!ST.token) return renderLogin();
+  try { await loadMeta(); } catch (e) { return renderLogin(); }
+  renderShell(); go(ST.page);
+}
+
+/* =================== DASHBOARD =================== */
+async function pgDashboard(el) {
+  const sup = can(SUP);
+  const draw = async () => {
+    const d = await api('dashboard');
+    const maxN = Math.max(1, ...d.lokasi.map(l => l.nilai));
+    const tc = [{ k: 'waktu', l: 'Waktu' }, C.jenis, { k: 'nama_barang', l: 'Barang' }, C.num('qty', 'Qty'), { k: 'satuan', l: 'Sat' },
+      C.lok('dari', 'Dari'), C.lok('ke', 'Ke'), { k: 'user', l: 'User' }, { k: 'status', l: 'Status', f: statusBadge }];
+    const mc = [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Barang' }, C.num('GUDANG_UTAMA', 'Gd. Utama'), C.num('BAR', 'Bar'), C.num('GUDANG_BELAKANG', 'Gd. Belakang'),
+      C.num('total', 'Total'), C.num('min_stok', 'Min'), { k: 'status', l: 'Status', f: statusBadge }];
+    el.innerHTML = head(sup ? 'Dashboard Supervisor' : 'Dashboard Gudang',
+      `<span class="live">Live · ${CFG.url ? 'Google Sheet' : 'Demo'}</span> &nbsp;<span class="mut small">diperbarui ${new Date().toLocaleTimeString('id-ID')}</span>`,
+      can(GDG) ? `<button class="btn" onclick="go('input')">${ic('plus', 16)} Input Barang</button>` : '') + `
+      <div class="grid g4" style="margin-bottom:16px">
+        <div class="kpi glass"><div class="l">Nilai Persediaan</div><div class="v grad">${rp(d.nilai_total)}</div><div class="s">${fmt(d.total_sku)} SKU dilacak</div></div>
+        <div class="kpi glass"><div class="l">Transaksi Hari Ini</div><div class="v">${fmt(d.transaksi_hari_ini)}</div><div class="s">${Object.entries(d.per_jenis).map(([k, v]) => `${(CORE.JENIS[k] || {}).label || k}: ${v}`).join(' · ') || 'Belum ada'}</div></div>
+        <div class="kpi glass"><div class="l">Stok Menipis / Habis</div><div class="v" style="color:var(--warn)">${fmt(d.menipis.length)}</div><div class="s">di bawah stok minimum</div></div>
+        <div class="kpi glass"><div class="l">Opname Menunggu</div><div class="v" style="color:var(--a2)">${fmt(d.opname_menunggu)}</div><div class="s">Keluar hari ini ${rp(d.nilai_keluar_hari_ini)}</div></div>
+      </div>
+      <div class="grid g3" style="margin-bottom:16px">${d.lokasi.map((l, i) => `<div class="card glass" style="margin:0">
+        <div style="display:flex;justify-content:space-between"><h2><span class="dot" style="background:${['#a78bfa', '#22d3ee', '#f472b6'][i]}"></span>${l.nama}</h2><span class="mut small">${fmt(l.sku)} SKU</span></div>
+        <div style="font-size:20px;font-weight:800;margin-top:10px">${rp(l.nilai)}</div><div class="bar"><i style="width:${l.nilai / maxN * 100}%"></i></div></div>`).join('')}</div>
+      <div class="card glass"><div class="mh"><h2>⚠️ Stok Menipis / Habis</h2><button class="btn ghost sm" onclick="go('stok')">Lihat semua stok</button></div>${table(mc, d.menipis, { limit: 15, empty: 'Semua stok aman 👍' })}</div>
+      <div class="card glass"><div class="mh"><h2>Transaksi Terbaru</h2><button class="btn ghost sm" onclick="go('riwayat')">Riwayat lengkap</button></div>${table(tc, d.terbaru)}</div>`;
+    setExport(() => exportXLSX('Dashboard', {
+      Ringkasan: { cols: [{ k: 'nama', l: 'Lokasi' }, { k: 'sku', l: 'SKU' }, { k: 'nilai', l: 'Nilai (Rp)' }], rows: d.lokasi },
+      'Stok Menipis': { cols: mc, rows: d.menipis }, 'Transaksi Terbaru': { cols: tc, rows: d.terbaru }
+    }));
+  };
+  await draw();
+  ST.timer = setInterval(() => ST.page === 'dashboard' && !$('#modal').classList.contains('on') && draw().catch(() => {}), 20000);
+}
+
+/* =================== INPUT TRANSAKSI =================== */
+async function pgInput(el) {
+  let stok = await api('stok'), sm = {};
+  const idx = () => { sm = {}; stok.forEach(s => sm[s.kode] = s); };
+  idx();
+  const JN = ['MASUK', 'TRANSFER', 'PEMAKAIAN', 'WASTE', 'RETUR'];
+  const DEF = { MASUK: ['', 'GUDANG_UTAMA'], TRANSFER: ['GUDANG_UTAMA', 'BAR'], PEMAKAIAN: ['BAR', ''], WASTE: ['BAR', ''], RETUR: ['GUDANG_UTAMA', ''] };
+  let jenis = ST.inJenis || 'MASUK', lines = [{ kode: '', qty: '', harga: '' }], f = { tanggal: today(), dari: DEF[jenis][0], ke: DEF[jenis][1], supplier: '', ref_nota: '', keterangan: '' };
+  const J = () => CORE.JENIS[jenis];
+  const draw = () => {
+    el.innerHTML = head('Input Barang Keluar / Masuk', 'Setiap simpan langsung tercatat ke Google Sheet secara real-time') + `
+    <div class="tabs">${JN.map(j => `<div class="tab ${j === jenis ? 'on' : ''}" data-j="${j}">${CORE.JENIS[j].label}</div>`).join('')}</div>
+    <div class="card glass">
+      <div class="fr">
+        <label class="f">Tanggal<input type="date" id="fTgl" max="${today()}" value="${f.tanggal}"></label>
+        ${J().dari ? `<label class="f">Dari Lokasi<select id="fDari">${lokOpts(f.dari)}</select></label>` : ''}
+        ${J().ke ? `<label class="f">Ke Lokasi<select id="fKe">${lokOpts(f.ke)}</select></label>` : ''}
+        ${jenis === 'MASUK' || jenis === 'RETUR' ? `<label class="f">Supplier<input id="fSup" value="${esc(f.supplier)}" placeholder="Nama supplier"></label>
+        <label class="f">No. Nota / Faktur<input id="fRef" value="${esc(f.ref_nota)}" placeholder="No faktur pembelian"></label>` : ''}
+        <label class="f">Keterangan<input id="fKet" value="${esc(f.keterangan)}" placeholder="${jenis === 'WASTE' ? 'Alasan rusak/expired' : 'Opsional'}"></label>
+      </div>
+    </div>
+    <div class="card glass">
+      <div class="mh"><h2>Daftar Barang</h2><span class="mut small">Ketik kode / nama barang</span></div>
+      <div id="lines"></div>
+      <div class="acts" style="margin-top:10px;justify-content:space-between">
+        <button class="btn ghost" id="addL">+ Tambah Baris</button>
+        <button class="btn" id="save">Simpan ${J().label}</button></div>
+    </div>`;
+    $$('.tab', el).forEach(t => t.onclick = () => { jenis = ST.inJenis = t.dataset.j; f.dari = DEF[jenis][0]; f.ke = DEF[jenis][1]; draw(); });
+    const bind = (id, k) => { const x = $('#' + id, el); if (x) x.onchange = x.oninput = () => { f[k] = x.value; if (k === 'dari') drawLines(); }; };
+    bind('fTgl', 'tanggal'); bind('fDari', 'dari'); bind('fKe', 'ke'); bind('fSup', 'supplier'); bind('fRef', 'ref_nota'); bind('fKet', 'keterangan');
+    $('#addL', el).onclick = () => { lines.push({ kode: '', qty: '', harga: '' }); drawLines(); $$('.bsel input', el).pop().focus(); };
+    $('#save', el).onclick = () => busy($('#save', el), save);
+    drawLines();
+  };
+  const avail = k => { const s = sm[k]; if (!s) return ''; return J().dari ? `Tersedia di ${LN(f.dari)}: <b>${fmt(s[f.dari])}</b> ${esc(s.satuan)}` : `Total stok: <b>${fmt(s.total)}</b> ${esc(s.satuan)}`; };
+  const drawLines = () => {
+    $('#lines', el).innerHTML = lines.map((l, i) => {
+      const b = ST.meta.barang.find(x => x.kode === l.kode);
+      return `<div class="line" data-i="${i}">
+        <div class="bsel"><input list="dlBarang" placeholder="Cari barang…" value="${b ? esc(b.kode + ' — ' + b.nama) : ''}"></div>
+        <input type="number" inputmode="decimal" min="0" step="any" placeholder="Qty${b ? ' (' + esc(b.satuan) + ')' : ''}" value="${l.qty}" class="q">
+        ${jenis === 'MASUK' ? `<input type="number" inputmode="numeric" min="0" placeholder="Harga satuan" value="${l.harga}" class="h">` : '<span></span>'}
+        <span class="av2">${avail(l.kode)}</span>
+        <button class="x" title="Hapus">×</button></div>`;
+    }).join('');
+    $$('.line', el).forEach(row => {
+      const l = lines[+row.dataset.i];
+      const bi = $('.bsel input', row);
+      bi.onchange = () => {
+        const k = kodeOf(bi.value), b = ST.meta.barang.find(x => x.kode === k);
+        if (!b) { if (bi.value) toast('Barang tidak ditemukan di master', true); l.kode = ''; } else { l.kode = k; if (!l.harga && b.harga) l.harga = b.harga; }
+        drawLines(); const q = $(`.line[data-i="${row.dataset.i}"] .q`, el); q && q.focus();
+      };
+      $('.q', row).oninput = e => l.qty = e.target.value;
+      const h = $('.h', row); if (h) h.oninput = e => l.harga = e.target.value;
+      $('.x', row).onclick = () => { lines.splice(+row.dataset.i, 1); if (!lines.length) lines.push({ kode: '', qty: '', harga: '' }); drawLines(); };
+    });
+  };
+  const save = async () => {
+    const items = lines.filter(l => l.kode).map(l => ({ kode: l.kode, qty: l.qty, harga: l.harga }));
+    if (!items.length) throw new Error('Pilih minimal 1 barang');
+    const r = await api('addTransaksi', Object.assign({ jenis, items }, f));
+    toast(`${J().label} tersimpan · ${r.no_trx}`);
+    lines = [{ kode: '', qty: '', harga: '' }]; f.ref_nota = ''; f.keterangan = '';
+    stok = await api('stok'); idx(); draw();
+  };
+  draw();
+  ST.exp = () => exportXLSX('Stok_Tersedia', { Stok: { cols: [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Barang' }, { k: 'satuan', l: 'Satuan' }, ...CORE.LOKASI.map(l => C.num(l, LN(l))), C.num('total', 'Total')], rows: stok } });
+}
+
+/* =================== STOK REALTIME =================== */
+async function pgStok(el) {
+  const F = ST.fStok || (ST.fStok = { lok: 'ALL', kat: '', q: '', st: '' });
+  let data = [];
+  const cols = () => [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'kategori', l: 'Kategori' },
+    ...(F.lok === 'ALL' ? CORE.LOKASI.map(l => C.num(l, LN(l))) : [C.num(F.lok, LN(F.lok))]),
+    ...(F.lok === 'ALL' ? [C.num('total', 'Total')] : []), { k: 'satuan', l: 'Sat' }, C.num('min_stok', 'Min'),
+    { k: 'status', l: 'Status', f: statusBadge }, C.rp('nilai', 'Nilai')];
+  const rows = () => data.filter(s => (!F.kat || s.kategori === F.kat) && (!F.st || s.status === F.st) &&
+    (!F.q || (s.kode + ' ' + s.nama).toLowerCase().includes(F.q.toLowerCase())) && (F.lok === 'ALL' || s[F.lok] !== 0 || F.st));
+  const drawT = () => {
+    const r = rows();
+    $('#tb', el).innerHTML = table(cols(), r, { foot: `<td colspan="${cols().length - 1}">Total nilai (${fmt(r.length)} item)</td><td class="r">${rp(r.reduce((a, s) => a + (F.lok === 'ALL' ? s.nilai : s[F.lok] * s.harga), 0))}</td>` });
+    $('#upd', el).textContent = 'diperbarui ' + new Date().toLocaleTimeString('id-ID');
+  };
+  const load = async () => { data = await api('stok'); drawT(); };
+  const kats = [...new Set(stokBarang().map(b => b.kategori))].sort();
+  el.innerHTML = head('Stok Realtime', `<span class="live">Live</span> <span class="mut small" id="upd"></span>`) + `
+    <div class="card glass"><div class="fr">
+      <label class="f">Lokasi<select id="sl">${lokOpts(F.lok, 1)}</select></label>
+      <label class="f">Kategori<select id="sk"><option value="">Semua</option>${kats.map(k => `<option ${k === F.kat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+      <label class="f">Status<select id="ss"><option value="">Semua</option>${['Aman', 'Menipis', 'Habis'].map(k => `<option ${k === F.st ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label class="f">Cari<input id="sq" value="${esc(F.q)}" placeholder="Kode / nama barang"></label></div></div>
+    <div class="card glass" id="tb"><div class="spin"></div></div>`;
+  $('#sl', el).onchange = e => { F.lok = e.target.value; drawT(); };
+  $('#sk', el).onchange = e => { F.kat = e.target.value; drawT(); };
+  $('#ss', el).onchange = e => { F.st = e.target.value; drawT(); };
+  $('#sq', el).oninput = e => { F.q = e.target.value; drawT(); };
+  await load();
+  ST.timer = setInterval(() => ST.page === 'stok' && load().catch(() => {}), 20000);
+  ST.exp = () => exportXLSX('Stok_' + (F.lok === 'ALL' ? 'Semua' : F.lok), { Stok: { cols: cols(), rows: rows() } });
+}
+
+/* =================== RIWAYAT =================== */
+async function pgRiwayat(el) {
+  const F = ST.fRw || (ST.fRw = { from: firstOfMonth(), to: today(), jenis: 'ALL', lokasi: 'ALL', cari: '' });
+  let data = [];
+  const cols = [{ k: 'tanggal', l: 'Tanggal' }, { k: 'no_trx', l: 'No. Transaksi' }, C.jenis, { k: 'kode', l: 'Kode' }, { k: 'nama_barang', l: 'Barang' },
+    C.num('qty', 'Qty'), { k: 'satuan', l: 'Sat' }, C.lok('dari', 'Dari'), C.lok('ke', 'Ke'), C.rp('harga', 'Harga'), { k: 'supplier', l: 'Supplier' },
+    { k: 'ref_nota', l: 'Ref Nota' }, { k: 'keterangan', l: 'Keterangan' }, { k: 'user', l: 'User' }, { k: 'waktu', l: 'Waktu Input' },
+    { k: 'status', l: 'Status', f: (v, r) => statusBadge(v) + (v === 'VOID' ? ` <span class="mut small" title="${esc(r.void_alasan)}">oleh ${esc(r.void_oleh)}</span>` : '') + (v === 'POSTED' && can(SUP) ? ` <button class="btn bad sm" data-void="${esc(r.no_trx)}">Batal</button>` : '') }];
+  const xcols = cols.slice(0, -1).concat([{ k: 'status', l: 'Status' }, { k: 'void_oleh', l: 'Dibatalkan Oleh' }, { k: 'void_alasan', l: 'Alasan Batal' }]);
+  el.innerHTML = head('Riwayat Transaksi', 'Semua pemasukan, pengeluaran & transfer barang') + `
+    <div class="card glass"><div class="fr">
+      <label class="f">Dari<input type="date" id="a" value="${F.from}"></label><label class="f">Sampai<input type="date" id="b" value="${F.to}"></label>
+      <label class="f">Jenis<select id="j"><option value="ALL">Semua</option>${Object.keys(CORE.JENIS).map(k => `<option value="${k}" ${k === F.jenis ? 'selected' : ''}>${CORE.JENIS[k].label}</option>`).join('')}</select></label>
+      <label class="f">Lokasi<select id="l">${lokOpts(F.lokasi, 1)}</select></label>
+      <label class="f">Cari<input id="c" value="${esc(F.cari)}" placeholder="Barang / no nota / supplier"></label>
+      <button class="btn" id="go">Tampilkan</button></div></div>
+    <div class="card glass" id="tb"></div>`;
+  const load = async () => {
+    Object.assign(F, { from: $('#a', el).value, to: $('#b', el).value, jenis: $('#j', el).value, lokasi: $('#l', el).value, cari: $('#c', el).value });
+    $('#tb', el).innerHTML = '<div class="spin"></div>';
+    data = await api('listTransaksi', F);
+    const ntrx = new Set(data.map(d => d.no_trx)).size;
+    $('#tb', el).innerHTML = `<div class="mut small" style="margin-bottom:10px">${fmt(ntrx)} transaksi · ${fmt(data.length)} baris</div>` + table(cols, data);
+    $$('[data-void]', el).forEach(b => b.onclick = () => voidDlg(b.dataset.void, load));
+  };
+  $('#go', el).onclick = () => busy($('#go', el), load);
+  await load();
+  ST.exp = () => exportXLSX('Riwayat_Transaksi', { Transaksi: { cols: xcols, rows: data } });
+}
+function voidDlg(no, after) {
+  const m = modal(`<div class="mh"><h2>Batalkan ${esc(no)}?</h2><button class="btn ghost sm" data-close>Tutup</button></div>
+    <p class="mut small" style="margin-bottom:12px">Transaksi tidak dihapus, hanya ditandai VOID sehingga tidak dihitung di stok. Jejaknya tetap tercatat.</p>
+    <label class="f">Alasan pembatalan<input id="al" placeholder="mis. salah input qty"></label>
+    <div class="acts" style="margin-top:14px"><button class="btn bad" id="ok">Batalkan Transaksi</button></div>`);
+  $('#ok', m).onclick = () => busy($('#ok', m), async () => { await api('voidTransaksi', { no_trx: no, alasan: $('#al', m).value }); closeModal(); toast('Transaksi dibatalkan'); after(); });
+}
+
+/* =================== KARTU STOK =================== */
+async function pgKartu(el) {
+  const F = ST.fKs || (ST.fKs = { kode: '', lokasi: 'ALL', from: firstOfMonth(), to: today() });
+  let d = null;
+  const cols = [{ k: 'tanggal', l: 'Tanggal' }, { k: 'no_trx', l: 'No. Transaksi' }, { k: 'jenis', l: 'Jenis', f: v => v === 'SALDO AWAL' ? '<b>Saldo Awal</b>' : jenisBadge(v), x: r => r.jenis === 'SALDO AWAL' ? 'Saldo Awal' : (CORE.JENIS[r.jenis] || {}).label },
+    { k: 'keterangan', l: 'Keterangan', w: 1 }, { k: 'masuk', l: 'Masuk', n: 1, f: v => v === '' ? '' : `<span class="pos">${fmt(v)}</span>` },
+    { k: 'keluar', l: 'Keluar', n: 1, f: v => v === '' ? '' : `<span class="neg">${fmt(v)}</span>` }, { k: 'saldo', l: 'Saldo', n: 1, f: v => `<b>${fmt(v)}</b>` }, { k: 'user', l: 'User' }];
+  const b0 = ST.meta.barang.find(b => b.kode === F.kode);
+  el.innerHTML = head('Kartu Stok', 'Riwayat keluar-masuk per barang dengan saldo berjalan') + `
+    <div class="card glass"><div class="fr">
+      <label class="f" style="grid-column:span 2">Barang<input id="kb" list="dlBarang" placeholder="Cari barang…" value="${b0 ? esc(b0.kode + ' — ' + b0.nama) : ''}"></label>
+      <label class="f">Lokasi<select id="kl">${lokOpts(F.lokasi, 1)}</select></label>
+      <label class="f">Dari<input type="date" id="ka" value="${F.from}"></label><label class="f">Sampai<input type="date" id="kz" value="${F.to}"></label>
+      <button class="btn" id="go">Tampilkan</button></div></div>
+    <div class="card glass" id="tb"><div class="empty">Pilih barang lalu klik Tampilkan</div></div>`;
+  const load = async () => {
+    Object.assign(F, { kode: kodeOf($('#kb', el).value), lokasi: $('#kl', el).value, from: $('#ka', el).value, to: $('#kz', el).value });
+    d = await api('kartuStok', F);
+    $('#tb', el).innerHTML = `<div class="mh"><h2>${esc(d.barang.kode)} — ${esc(d.barang.nama)} <span class="mut small">· ${LN(F.lokasi)}</span></h2><span class="bd vio">Saldo akhir: ${fmt(d.saldo_akhir)} ${esc(d.barang.satuan)}</span></div>` + table(cols, d.rows);
+  };
+  $('#go', el).onclick = () => busy($('#go', el), load);
+  if (F.kode) await load().catch(() => {});
+  ST.exp = () => d ? exportXLSX('Kartu_Stok_' + d.barang.kode, { 'Kartu Stok': { cols, rows: d.rows } }) : toast('Tampilkan kartu stok dulu', true);
+}
+
+/* =================== LAPORAN MUTASI =================== */
+async function pgMutasi(el) {
+  const F = ST.fMt || (ST.fMt = { from: firstOfMonth(), to: today(), lokasi: 'ALL', hide: true });
+  let data = [];
+  const cols = [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'satuan', l: 'Sat' }, C.num('awal', 'Saldo Awal'), C.num('masuk', 'Penerimaan'),
+    C.num('transfer_masuk', 'Transfer Masuk'), C.num('transfer_keluar', 'Transfer Keluar'), C.num('pemakaian', 'Pemakaian'), C.num('waste', 'Rusak/Exp'),
+    C.num('retur', 'Retur'), C.num('penyesuaian', 'Penyesuaian'), { k: 'akhir', l: 'Saldo Akhir', n: 1, f: v => `<b>${fmt(v)}</b>` }, C.rp('nilai_akhir', 'Nilai Akhir')];
+  el.innerHTML = head('Laporan Mutasi Stok', 'Saldo awal + masuk − keluar = saldo akhir. Dipakai untuk dicocokkan dengan Accurate / Buka Nota') + `
+    <div class="card glass"><div class="fr">
+      <label class="f">Dari<input type="date" id="a" value="${F.from}"></label><label class="f">Sampai<input type="date" id="b" value="${F.to}"></label>
+      <label class="f">Lokasi<select id="l">${lokOpts(F.lokasi, 1)}</select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-bottom:10px"><input type="checkbox" id="h" ${F.hide ? 'checked' : ''}> Sembunyikan yang kosong</label>
+      <button class="btn" id="go">Tampilkan</button></div></div>
+    <div class="card glass" id="tb"></div>`;
+  const vis = () => F.hide ? data.filter(r => r.awal || r.akhir || r.masuk || r.transfer_masuk || r.transfer_keluar || r.pemakaian || r.waste || r.retur || r.penyesuaian) : data;
+  const load = async () => {
+    Object.assign(F, { from: $('#a', el).value, to: $('#b', el).value, lokasi: $('#l', el).value, hide: $('#h', el).checked });
+    data = await api('mutasi', F);
+    const r = vis();
+    $('#tb', el).innerHTML = table(cols, r, { foot: `<td colspan="12">Total nilai saldo akhir · ${LN(F.lokasi)} · ${F.from} s/d ${F.to}</td><td class="r">${rp(r.reduce((a, x) => a + x.nilai_akhir, 0))}</td>` });
+  };
+  $('#go', el).onclick = () => busy($('#go', el), load);
+  await load();
+  ST.exp = () => exportXLSX(`Mutasi_${F.lokasi}_${F.from}_${F.to}`, { Mutasi: { cols, rows: vis() } });
+}
+
+/* =================== STOCK OPNAME =================== */
+async function pgOpname(el) {
+  const gdg = can(GDG);
+  const F = ST.fOp || (ST.fOp = { lokasi: 'GUDANG_UTAMA', tanggal: today(), kat: '', q: '', show: false, val: {} });
+  let stok = gdg ? await api('stok') : [], batches = [];
+  const bcols = [{ k: 'batch', l: 'No. Opname' }, { k: 'tanggal', l: 'Tanggal' }, C.lok('lokasi', 'Lokasi'), { k: 'user', l: 'Dihitung Oleh' }, C.num('item', 'Item'),
+    C.num('item_selisih', 'Item Selisih'), { k: 'nilai_selisih', l: 'Nilai Selisih', n: 1, f: v => `<span class="${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}">${rp(v)}</span>` },
+    { k: 'status', l: 'Status', f: statusBadge }, { k: 'disetujui_oleh', l: 'Diproses Oleh' }, { k: 'batch', l: '', f: v => `<button class="btn ghost sm" data-b="${esc(v)}">Detail</button>` }];
+  const drawForm = () => {
+    const kats = [...new Set(stokBarang().map(b => b.kategori))].sort();
+    return `<div class="card glass"><div class="mh"><h2>Input Hitung Fisik</h2><span class="mut small">Isi hanya barang yang dihitung. Selisih dibuat jadi penyesuaian setelah disetujui supervisor.</span></div>
+      <div class="fr" style="margin-bottom:12px">
+        <label class="f">Tanggal<input type="date" id="ot" value="${F.tanggal}" max="${today()}"></label>
+        <label class="f">Lokasi<select id="ol">${lokOpts(F.lokasi)}</select></label>
+        <label class="f">Kategori<select id="ok"><option value="">Semua</option>${kats.map(k => `<option ${k === F.kat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+        <label class="f">Cari<input id="oq" value="${esc(F.q)}" placeholder="Kode / nama"></label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-bottom:10px"><input type="checkbox" id="os" ${F.show ? 'checked' : ''}> Tampilkan stok sistem</label>
+      </div><div id="olist"></div>
+      <div class="acts" style="margin-top:12px;justify-content:space-between"><span class="mut small" id="ocnt"></span><button class="btn" id="osub">Kirim Hasil Opname</button></div></div>`;
+  };
+  const drawList = () => {
+    const sm = {}; stok.forEach(s => sm[s.kode] = s);
+    const its = stokBarang().filter(b => (!F.kat || b.kategori === F.kat) && (!F.q || (b.kode + ' ' + b.nama).toLowerCase().includes(F.q.toLowerCase())));
+    const v = F.val[F.lokasi] || (F.val[F.lokasi] = {});
+    $('#olist', el).innerHTML = table([{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'kategori', l: 'Kategori' }, { k: 'satuan', l: 'Sat' },
+      ...(F.show ? [{ k: 'kode', l: 'Stok Sistem', n: 1, f: k => fmt((sm[k] || {})[F.lokasi] || 0) }] : []),
+      { k: 'kode', l: 'Stok Fisik', f: k => `<input type="number" inputmode="decimal" min="0" step="any" data-k="${esc(k)}" value="${esc(v[k]?.fisik ?? '')}" style="width:110px;padding:7px 10px">` },
+      { k: 'kode', l: 'Catatan', f: k => `<input data-n="${esc(k)}" value="${esc(v[k]?.ket ?? '')}" style="width:180px;padding:7px 10px">` }], its, { limit: 600 });
+    $$('[data-k]', el).forEach(i => i.oninput = () => { (v[i.dataset.k] = v[i.dataset.k] || {}).fisik = i.value; cnt(); });
+    $$('[data-n]', el).forEach(i => i.oninput = () => { (v[i.dataset.n] = v[i.dataset.n] || {}).ket = i.value; });
+    cnt();
+  };
+  const cnt = () => { const v = F.val[F.lokasi] || {}; const n = Object.values(v).filter(x => x.fisik !== undefined && x.fisik !== '').length; const c = $('#ocnt', el); if (c) c.textContent = `${n} barang terisi untuk ${LN(F.lokasi)}`; };
+  const loadB = async () => {
+    batches = (await api('listOpname')).batches;
+    $('#blist', el).innerHTML = table(bcols, batches, { empty: 'Belum ada stock opname' });
+    $$('[data-b]', el).forEach(b => b.onclick = () => opnameDetail(b.dataset.b, async () => { if (gdg) stok = await api('stok'); loadB(); }));
+  };
+  el.innerHTML = head('Stock Opname', gdg ? 'Hitung fisik stok per lokasi, kirim ke supervisor untuk disetujui' : 'Periksa & setujui hasil hitung fisik dari kepala gudang') +
+    (gdg ? drawForm() : '') + `<div class="card glass"><div class="mh"><h2>Daftar Opname</h2></div><div id="blist"><div class="spin"></div></div></div>`;
+  if (gdg) {
+    $('#ot', el).onchange = e => F.tanggal = e.target.value;
+    $('#ol', el).onchange = e => { F.lokasi = e.target.value; drawList(); };
+    $('#ok', el).onchange = e => { F.kat = e.target.value; drawList(); };
+    $('#oq', el).oninput = e => { F.q = e.target.value; drawList(); };
+    $('#os', el).onchange = e => { F.show = e.target.checked; drawList(); };
+    $('#osub', el).onclick = () => busy($('#osub', el), async () => {
+      const v = F.val[F.lokasi] || {};
+      const items = Object.entries(v).filter(([, x]) => x.fisik !== undefined && x.fisik !== '').map(([kode, x]) => ({ kode, fisik: x.fisik, ket: x.ket || '' }));
+      if (!items.length) throw new Error('Belum ada stok fisik yang diisi');
+      if (!confirm(`Kirim opname ${items.length} barang di ${LN(F.lokasi)}?`)) return;
+      const r = await api('submitOpname', { lokasi: F.lokasi, tanggal: F.tanggal, items });
+      toast(`Opname ${r.batch} terkirim · ${r.selisih} barang selisih`);
+      F.val[F.lokasi] = {}; drawList(); loadB();
+    });
+    drawList();
+  }
+  await loadB();
+  ST.exp = () => exportXLSX('Stock_Opname', { 'Daftar Opname': { cols: bcols.slice(0, -1), rows: batches } });
+}
+async function opnameDetail(batch, after) {
+  const rows = (await api('listOpname', { batch })).rows;
+  const st = rows[0]?.status;
+  const cols = [{ k: 'kode', l: 'Kode' }, { k: 'nama_barang', l: 'Barang' }, { k: 'satuan', l: 'Sat' }, C.num('stok_sistem', 'Sistem'), C.num('stok_fisik', 'Fisik'),
+    { k: 'selisih', l: 'Selisih', n: 1, f: v => `<b class="${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}">${fmt(v)}</b>` }, { k: 'keterangan', l: 'Catatan' }];
+  const m = modal(`<div class="mh"><div><h2>${esc(batch)}</h2><span class="mut small">${LN(rows[0]?.lokasi)} · ${esc(rows[0]?.tanggal)} · oleh ${esc(rows[0]?.user)}</span></div>
+    <div class="acts">${statusBadge(st)}<button class="btn ghost sm" id="mx">${ic('xl', 14)} Excel</button><button class="btn ghost sm" data-close>Tutup</button></div></div>
+    ${table(cols, rows)}
+    ${st === 'MENUNGGU' && can(SUP) ? `<div class="fr" style="margin-top:14px"><label class="f" style="grid-column:span 2">Catatan supervisor<input id="cat" placeholder="Opsional"></label>
+      <button class="btn bad" id="tolak">Tolak</button><button class="btn ok" id="setuju">Setujui & Sesuaikan Stok</button></div>
+      <p class="mut small" style="margin-top:8px">Jika disetujui, stok sistem disesuaikan ke angka fisik (dibuat transaksi PENYESUAIAN).</p>` : ''}`, { wide: 1 });
+  $('#mx', m).onclick = () => exportXLSX('Opname_' + batch, { Opname: { cols, rows } });
+  const act = setuju => async () => { const r = await api('approveOpname', { batch, setuju, catatan: $('#cat', m).value }); closeModal(); toast(setuju ? `Disetujui · ${r.penyesuaian} penyesuaian dibuat` : 'Opname ditolak'); after(); };
+  if ($('#setuju', m)) { $('#setuju', m).onclick = () => busy($('#setuju', m), act(true)); $('#tolak', m).onclick = () => busy($('#tolak', m), act(false)); }
+}
+
+/* =================== REKONSILIASI ERP =================== */
+// Membaca file export: Buka Nota "Stok Detail" (Nama Barang "BRG0001 | Nama | Merk", Qty "34,00 PCS") atau Accurate (Kode, Nama, Kuantitas)
+function parseQty(v) {
+  if (typeof v === 'number') return v;
+  let s = String(v ?? '').replace(/[^0-9.,-]/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = parseFloat(s); return isFinite(n) ? n : 0;
+}
+function readSheetRows(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = e => { try { const wb = XLSX.read(e.target.result, { type: 'array' }); res(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' })); } catch (x) { rej(new Error('File tidak bisa dibaca')); } };
+    fr.readAsArrayBuffer(file);
+  });
+}
+function detectCols(aoa) {
+  let hr = aoa.findIndex((r, i) => i < 25 && r.some(c => /nama|kode|barang|item|description/i.test(String(c))));
+  if (hr < 0) hr = 0;
+  const h = aoa[hr].map(c => String(c).trim());
+  const find = re => h.findIndex(c => re.test(c));
+  return { hr, h, kode: find(/^(kode|kode barang|no\.? ?barang|item ?no|sku|code)/i), nama: find(/nama|barang|description|item/i), qty: find(/^(qty|kuantitas|jumlah|stok|saldo|quantity|kts)/i) };
+}
+async function pgRekon(el) {
+  const F = ST.fRk || (ST.fRk = { periode: today().slice(0, 7), tanggal_cutoff: today(), lokasi: 'ALL', sumber: 'Buka Nota' });
+  let aoa = null, map = null, result = null, batches = [];
+  const rcols = [{ k: 'kode', l: 'Kode' }, { k: 'nama_barang', l: 'Nama Barang', w: 1 }, C.num('stok_app', 'Stok App'), { k: 'stok_erp', l: 'Stok ERP', n: 1 },
+    { k: 'selisih', l: 'Selisih (App−ERP)', n: 1, f: v => v === '' ? '' : `<b class="${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}">${fmt(v)}</b>` }, { k: 'status', l: 'Status', f: statusBadge }];
+  const bcols = [{ k: 'batch', l: 'No. Rekon' }, { k: 'waktu', l: 'Waktu' }, { k: 'periode', l: 'Periode' }, { k: 'tanggal_cutoff', l: 'Cut-off' }, C.lok('lokasi', 'Lokasi'),
+    { k: 'sumber', l: 'Sumber' }, C.num('item', 'Item'), C.num('cocok', 'Cocok'), { k: 'selisih', l: 'Tidak Cocok', n: 1, f: v => `<b class="${v ? 'neg' : 'pos'}">${fmt(v)}</b>` }, { k: 'user', l: 'Oleh' },
+    { k: 'batch', l: '', f: v => `<button class="btn ghost sm" data-r="${esc(v)}">Detail</button>` }];
+  el.innerHTML = head('Rekonsiliasi Stok ERP', 'Cocokkan stok akhir app dengan Buka Nota / Accurate per tanggal cut-off', `<button class="btn ghost" id="tpl">Template</button>`) + `
+    <div class="card glass">
+      <div class="fr">
+        <label class="f">Periode<input type="month" id="rp" value="${F.periode}"></label>
+        <label class="f">Tanggal Cut-off<input type="date" id="rc" value="${F.tanggal_cutoff}"></label>
+        <label class="f">Lokasi di App<select id="rl">${lokOpts(F.lokasi, 1)}</select></label>
+        <label class="f">Sumber<select id="rs">${['Buka Nota', 'Accurate', 'ERP Lain'].map(s => `<option ${s === F.sumber ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label class="f" style="grid-column:span 2">File Excel/CSV dari ERP<input type="file" id="rf" accept=".xlsx,.xls,.csv"></label>
+      </div>
+      <p class="mut small" style="margin-top:10px">Buka Nota: menu <b>Inventory → Stok Detail</b>, pilih tanggal = cut-off, lalu <b>Export → Export Excel</b>. Accurate: laporan <b>Kuantitas Barang per Gudang</b> → export Excel.</p>
+      <div id="map" style="margin-top:12px"></div>
+    </div>
+    <div class="card glass" id="res" style="display:none"></div>
+    <div class="card glass"><div class="mh"><h2>Riwayat Rekonsiliasi</h2></div><div id="hist"><div class="spin"></div></div></div>`;
+  const sync = () => Object.assign(F, { periode: $('#rp', el).value, tanggal_cutoff: $('#rc', el).value, lokasi: $('#rl', el).value, sumber: $('#rs', el).value });
+  $('#tpl', el).onclick = () => exportXLSX('Template_Rekon', { ERP: { cols: [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang' }, { k: 'qty', l: 'Qty' }], rows: stokBarang().map(b => ({ kode: b.kode, nama: b.nama, qty: '' })) } });
+  const erpRows = () => {
+    const out = [];
+    aoa.slice(map.hr + 1).forEach(r => {
+      let kode = map.kode >= 0 ? String(r[map.kode]).trim() : '', nama = map.nama >= 0 ? String(r[map.nama]).trim() : '';
+      if (!kode && nama.includes('|')) { const p = nama.split('|').map(s => s.trim()); kode = p[0]; nama = p[1] || nama; }
+      if (!kode && !nama) return;
+      if (/^(total|rec\s*:)/i.test(kode + nama)) return;
+      out.push({ kode, nama, qty: parseQty(r[map.qty]) });
+    });
+    return out;
+  };
+  const drawMap = () => {
+    const opt = sel => `<option value="-1">— tidak ada —</option>` + map.h.map((c, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(c || 'Kolom ' + (i + 1))}</option>`).join('');
+    $('#map', el).innerHTML = `<div class="fr"><label class="f">Kolom Kode<select id="mk">${opt(map.kode)}</select></label>
+      <label class="f">Kolom Nama<select id="mn">${opt(map.nama)}</select></label><label class="f">Kolom Qty<select id="mq">${opt(map.qty)}</select></label>
+      <button class="btn" id="cmp">Bandingkan</button></div><p class="mut small" style="margin-top:8px">${fmt(erpRows().length)} baris terbaca. Kode diambil otomatis dari "BRG0001 | …" jika kolom kode kosong.</p>`;
+    $('#mk', el).onchange = e => { map.kode = +e.target.value; drawMap(); };
+    $('#mn', el).onchange = e => { map.nama = +e.target.value; drawMap(); };
+    $('#mq', el).onchange = e => { map.qty = +e.target.value; drawMap(); };
+    $('#cmp', el).onclick = () => busy($('#cmp', el), () => run(false));
+  };
+  const showRes = (r, saved) => {
+    const box = $('#res', el); box.style.display = '';
+    let flt = 'ALL';
+    const draw = () => {
+      const rows = r.rows.filter(x => flt === 'ALL' || (flt === 'X' ? x.status !== 'COCOK' : x.status === flt));
+      box.innerHTML = `<div class="mh"><h2>Hasil Perbandingan ${saved ? '· tersimpan ' + esc(saved) : '(belum disimpan)'}</h2>
+        <div class="acts"><button class="btn ghost sm" id="rx">${ic('xl', 14)} Excel</button>${saved ? '' : '<button class="btn ok sm" id="rsv">Simpan Hasil ke Sheet</button>'}</div></div>
+        <div class="chips">${[['ALL', 'Semua', r.ringkasan.total, 'vio'], ['COCOK', 'Cocok', r.ringkasan.cocok, 'ok'], ['SELISIH', 'Selisih', r.ringkasan.selisih, 'bad'], ['X', 'Semua tidak cocok', r.ringkasan.selisih + r.ringkasan.lain, 'warn']]
+          .map(([k, l, n, c]) => `<span class="bd ${c}" style="cursor:pointer;padding:6px 12px;${flt === k ? 'outline:2px solid rgba(255,255,255,.5)' : ''}" data-f="${k}">${l}: ${fmt(n)}</span>`).join('')}</div>` + table(rcols, rows);
+      $$('[data-f]', box).forEach(c => c.onclick = () => { flt = c.dataset.f; draw(); });
+      $('#rx', box).onclick = () => exportXLSX('Rekonsiliasi_' + F.sumber.replace(/\s/g, '') + '_' + F.tanggal_cutoff, { Rekonsiliasi: { cols: rcols, rows: r.rows } });
+      const sv = $('#rsv', box); if (sv) sv.onclick = () => busy(sv, () => run(true));
+    };
+    draw();
+  };
+  const run = async simpan => {
+    sync();
+    if (!aoa) throw new Error('Pilih file ERP dulu');
+    if (map.qty < 0) throw new Error('Pilih kolom Qty');
+    result = await api('saveRekon', Object.assign({ simpan, rows: erpRows() }, F));
+    showRes(result, result.batch);
+    if (simpan) { toast('Hasil rekonsiliasi disimpan'); loadH(); }
+  };
+  $('#rf', el).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { aoa = await readSheetRows(f); map = detectCols(aoa); drawMap(); } catch (x) { toast(x.message, true); }
+  };
+  const loadH = async () => {
+    batches = (await api('listRekon')).batches;
+    $('#hist', el).innerHTML = table(bcols, batches, { empty: 'Belum ada rekonsiliasi' });
+    $$('[data-r]', el).forEach(b => b.onclick = async () => {
+      const rows = (await api('listRekon', { batch: b.dataset.r })).rows;
+      const m = modal(`<div class="mh"><h2>${esc(b.dataset.r)}</h2><div class="acts"><button class="btn ghost sm" id="mx">${ic('xl', 14)} Excel</button><button class="btn ghost sm" data-close>Tutup</button></div></div>${table(rcols, rows)}`, { wide: 1 });
+      $('#mx', m).onclick = () => exportXLSX('Rekon_' + b.dataset.r, { Rekonsiliasi: { cols: rcols, rows } });
+    });
+  };
+  await loadH();
+  ST.exp = () => result ? exportXLSX('Rekonsiliasi_' + F.tanggal_cutoff, { Hasil: { cols: rcols, rows: result.rows }, Riwayat: { cols: bcols.slice(0, -1), rows: batches } })
+    : exportXLSX('Riwayat_Rekonsiliasi', { Riwayat: { cols: bcols.slice(0, -1), rows: batches } });
+}
+
+/* =================== MASTER BARANG =================== */
+async function pgBarang(el) {
+  const F = ST.fBr || (ST.fBr = { tipe: 'STOK', kat: '', q: '' });
+  const edit = can(GDG);
+  let data = await api('listBarang');
+  const cols = [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'merek', l: 'Merek' }, { k: 'kategori', l: 'Kategori' }, { k: 'stasiun', l: 'Printer/Stasiun' },
+    { k: 'satuan', l: 'Satuan' }, { k: 'tipe', l: 'Tipe', f: v => `<span class="bd ${v === 'STOK' ? 'vio' : 'mut'}">${esc(v)}</span>` }, C.num('min_stok', 'Min Stok'), C.rp('harga', 'Harga'),
+    { k: 'supplier', l: 'Supplier' }, { k: 'aktif', l: 'Aktif', f: statusBadge },
+    ...(edit ? [{ k: 'kode', l: '', f: k => `<button class="btn ghost sm" data-e="${esc(k)}">Edit</button>` }] : [])];
+  const xcols = cols.filter(c => c.l).map(c => ({ k: c.k, l: c.l }));
+  const rows = () => data.filter(b => (!F.tipe || (b.tipe || 'STOK') === F.tipe) && (!F.kat || b.kategori === F.kat) && (!F.q || (b.kode + ' ' + b.nama + ' ' + b.merek).toLowerCase().includes(F.q.toLowerCase())));
+  const drawT = () => { $('#tb', el).innerHTML = `<div class="mut small" style="margin-bottom:10px">${fmt(rows().length)} barang</div>` + table(cols, rows(), { limit: 600 }); $$('[data-e]', el).forEach(b => b.onclick = () => form(data.find(x => x.kode === b.dataset.e))); };
+  const kats = [...new Set(data.map(b => b.kategori))].sort();
+  el.innerHTML = head('Master Barang', 'Tipe STOK dilacak stoknya · MENU = racikan bar (DRINK/JUICE/SARAPAN) · JASA = non-barang',
+    edit ? `<button class="btn ghost" id="imp">${ic('up', 16)} Import Excel</button><button class="btn" id="add">${ic('plus', 16)} Tambah</button>` : '') + `
+    <div class="card glass"><div class="fr">
+      <label class="f">Tipe<select id="bt"><option value="">Semua</option>${['STOK', 'MENU', 'JASA'].map(t => `<option ${t === F.tipe ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="f">Kategori<select id="bk"><option value="">Semua</option>${kats.map(k => `<option ${k === F.kat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+      <label class="f">Cari<input id="bq" value="${esc(F.q)}" placeholder="Kode / nama / merek"></label></div></div>
+    <div class="card glass" id="tb"></div><input type="file" id="bf" accept=".xlsx,.xls,.csv" hidden>`;
+  $('#bt', el).onchange = e => { F.tipe = e.target.value; drawT(); };
+  $('#bk', el).onchange = e => { F.kat = e.target.value; drawT(); };
+  $('#bq', el).oninput = e => { F.q = e.target.value; drawT(); };
+  const reload = async () => { data = await api('listBarang'); await loadMeta(); drawT(); };
+  const form = b => {
+    b = b || { tipe: 'STOK', satuan: 'PCS', aktif: 'YA' };
+    const fl = (k, l, t = 'text') => `<label class="f">${l}<input id="b_${k}" type="${t}" value="${esc(b[k] ?? '')}" ${k === 'kode' && b.kode ? 'readonly' : ''}></label>`;
+    const m = modal(`<div class="mh"><h2>${b.kode ? 'Edit ' + esc(b.kode) : 'Tambah Barang'}</h2><button class="btn ghost sm" data-close>Tutup</button></div>
+      <div class="fr">${fl('kode', 'Kode')}${fl('nama', 'Nama Barang')}${fl('merek', 'Merek')}${fl('kategori', 'Kategori')}${fl('stasiun', 'Printer/Stasiun')}${fl('satuan', 'Satuan')}
+      <label class="f">Tipe<select id="b_tipe">${['STOK', 'MENU', 'JASA'].map(t => `<option ${t === b.tipe ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${fl('min_stok', 'Stok Minimum', 'number')}${fl('harga', 'Harga Pokok', 'number')}${fl('supplier', 'Supplier Utama')}
+      <label class="f">Aktif<select id="b_aktif"><option ${b.aktif !== 'TIDAK' ? 'selected' : ''}>YA</option><option ${b.aktif === 'TIDAK' ? 'selected' : ''}>TIDAK</option></select></label></div>
+      <div class="acts" style="margin-top:16px"><button class="btn" id="bs">Simpan</button></div>`);
+    $('#bs', m).onclick = () => busy($('#bs', m), async () => {
+      const o = {}; ['kode', 'nama', 'merek', 'kategori', 'stasiun', 'satuan', 'tipe', 'min_stok', 'harga', 'supplier', 'aktif'].forEach(k => o[k] = $('#b_' + k, m).value);
+      await api('saveBarang', o); closeModal(); toast('Barang disimpan'); reload();
+    });
+  };
+  if (edit) {
+    $('#add', el).onclick = () => form();
+    $('#imp', el).onclick = () => $('#bf', el).click();
+    $('#bf', el).onchange = async e => {
+      const f = e.target.files[0]; if (!f) return; e.target.value = '';
+      try {
+        const aoa = await readSheetRows(f); const hr = aoa.findIndex(r => r.some(c => /^(kode|nama|nama barang)$/i.test(String(c).trim())));
+        if (hr < 0) throw new Error('Header tidak ditemukan. Kolom minimal: kode, nama');
+        const h = aoa[hr].map(c => String(c).trim().toLowerCase().replace(/\s+/g, '_'));
+        const items = aoa.slice(hr + 1).map(r => { const o = {}; h.forEach((k, i) => o[k === 'nama_barang' ? 'nama' : k] = r[i]); return o; })
+          .map(o => { if (!o.kode && String(o.nama).includes('|')) { const p = String(o.nama).split('|').map(s => s.trim()); o.kode = p[0]; o.nama = p[1]; o.merek = o.merek || p[2]; } return o; })
+          .filter(o => o.kode && o.nama);
+        if (!confirm(`Import ${items.length} barang? Kode yang sudah ada akan diperbarui.`)) return;
+        const r = await api('saveBarang', { items }); toast(`Import selesai: ${r.baru} baru, ${r.diubah} diperbarui`); reload();
+      } catch (x) { toast(x.message, true); }
+    };
+  }
+  drawT();
+  ST.exp = () => exportXLSX('Master_Barang', { Barang: { cols: xcols, rows: rows() } });
+}
+
+/* =================== USERS =================== */
+async function pgUsers(el) {
+  let data = await api('listUsers');
+  const cols = [{ k: 'username', l: 'Username' }, { k: 'nama', l: 'Nama' }, { k: 'role', l: 'Role', f: v => `<span class="bd vio">${ROLE_NAMA[v] || v}</span>`, x: r => ROLE_NAMA[r.role] },
+    { k: 'aktif', l: 'Aktif', f: statusBadge }, { k: 'dibuat', l: 'Dibuat' }, { k: 'username', l: '', f: u => `<button class="btn ghost sm" data-u="${esc(u)}">Edit</button>` }];
+  const draw = () => { $('#tb', el).innerHTML = table(cols, data); $$('[data-u]', el).forEach(b => b.onclick = () => form(data.find(x => x.username === b.dataset.u))); };
+  const form = u => {
+    const n = !u; u = u || { role: 'kepala_gudang', aktif: 'YA' };
+    const m = modal(`<div class="mh"><h2>${n ? 'Tambah Pengguna' : 'Edit ' + esc(u.username)}</h2><button class="btn ghost sm" data-close>Tutup</button></div>
+      <div class="fr"><label class="f">Username<input id="u1" value="${esc(u.username || '')}" ${n ? '' : 'readonly'} autocapitalize="none"></label>
+      <label class="f">Nama Lengkap<input id="u2" value="${esc(u.nama || '')}"></label>
+      <label class="f">Role<select id="u3">${ALLR.map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${ROLE_NAMA[r]}</option>`).join('')}</select></label>
+      <label class="f">Aktif<select id="u4"><option ${u.aktif !== 'TIDAK' ? 'selected' : ''}>YA</option><option ${u.aktif === 'TIDAK' ? 'selected' : ''}>TIDAK</option></select></label>
+      <label class="f">${n ? 'Password' : 'Password baru (kosongkan jika tidak diubah)'}<input id="u5" type="password" autocomplete="new-password"></label></div>
+      <div class="acts" style="margin-top:16px"><button class="btn" id="us">Simpan</button></div>`);
+    $('#us', m).onclick = () => busy($('#us', m), async () => {
+      await api('saveUser', { username: $('#u1', m).value, nama: $('#u2', m).value, role: $('#u3', m).value, aktif: $('#u4', m).value, password: $('#u5', m).value });
+      closeModal(); toast('Pengguna disimpan'); data = await api('listUsers'); draw();
+    });
+  };
+  el.innerHTML = head('Pengguna', 'Kelola akun Supervisor & Kepala Gudang', `<button class="btn" id="add">${ic('plus', 16)} Tambah</button>`) + `<div class="card glass" id="tb"></div>`;
+  $('#add', el).onclick = () => form();
+  draw();
+  ST.exp = () => exportXLSX('Pengguna', { Pengguna: { cols: cols.slice(0, -1), rows: data } });
+}
+
+/* =================== LOG =================== */
+async function pgLog(el) {
+  const F = { from: firstOfMonth(), to: today() };
+  let data = [];
+  const cols = [{ k: 'waktu', l: 'Waktu' }, { k: 'user', l: 'User' }, { k: 'aksi', l: 'Aksi', f: v => `<span class="bd info">${esc(v)}</span>` }, { k: 'detail', l: 'Detail', w: 1 }];
+  el.innerHTML = head('Log Aktivitas', 'Jejak audit semua aktivitas pengguna') + `<div class="card glass"><div class="fr">
+    <label class="f">Dari<input type="date" id="a" value="${F.from}"></label><label class="f">Sampai<input type="date" id="b" value="${F.to}"></label>
+    <button class="btn" id="go">Tampilkan</button></div></div><div class="card glass" id="tb"></div>`;
+  const load = async () => { F.from = $('#a', el).value; F.to = $('#b', el).value; data = await api('listLog', F); $('#tb', el).innerHTML = table(cols, data); };
+  $('#go', el).onclick = () => busy($('#go', el), load);
+  await load();
+  ST.exp = () => exportXLSX('Log_Aktivitas', { Log: { cols, rows: data } });
+}
+
+/* =================== AKUN =================== */
+async function pgAkun(el) {
+  const u = ST.user;
+  el.innerHTML = head('Akun & Pengaturan', 'Profil, password, dan koneksi server') + `
+    <div class="grid g2">
+      <div class="card glass"><h2>Profil</h2><div style="display:flex;gap:14px;align-items:center;margin-top:14px">
+        <div class="av" style="width:52px;height:52px;font-size:20px">${esc((u.nama || u.username)[0].toUpperCase())}</div>
+        <div><b style="font-size:16px">${esc(u.nama)}</b><div class="mut">@${esc(u.username)} · ${ROLE_NAMA[u.role]}</div></div></div>
+        <div style="margin-top:18px" class="${CFG.url ? 'live' : 'mut small'}">${CFG.url ? 'Terhubung ke Google Sheet' : 'Mode demo — data tersimpan di perangkat ini'}</div>
+        <div class="acts" style="margin-top:16px"><button class="btn ghost" id="srv">Atur Server</button>${CFG.url ? '' : '<button class="btn ghost" id="rst">Reset Data Demo</button>'}
+        <button class="btn bad" id="lo">${ic('out', 16)} Keluar</button></div></div>
+      <div class="card glass"><h2>Ganti Password</h2><div class="grid" style="gap:12px;margin-top:14px">
+        <label class="f">Password lama<input type="password" id="p1" autocomplete="current-password"></label>
+        <label class="f">Password baru (min. 6)<input type="password" id="p2" autocomplete="new-password"></label>
+        <label class="f">Ulangi password baru<input type="password" id="p3" autocomplete="new-password"></label>
+        <div><button class="btn" id="pc">Simpan Password</button></div></div></div></div>`;
+  $('#lo', el).onclick = () => logout();
+  $('#srv', el).onclick = serverDialog;
+  const rst = $('#rst', el); if (rst) rst.onclick = () => { if (confirm('Hapus semua data demo dan isi ulang contoh?')) { DemoDB.reset(); location.reload(); } };
+  $('#pc', el).onclick = () => busy($('#pc', el), async () => {
+    if ($('#p2', el).value !== $('#p3', el).value) throw new Error('Konfirmasi password tidak sama');
+    await api('changePassword', { lama: $('#p1', el).value, baru: $('#p2', el).value });
+    toast('Password diganti'); $$('input', el).forEach(i => i.value = '');
+  });
+  ST.exp = () => toast('Tidak ada data untuk diexport di halaman ini', true);
+}
+
+/* =================== start =================== */
+window.go = go;
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+start();
+</script>
+</body>
+</html>
