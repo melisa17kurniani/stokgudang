@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>StokGudang — MC 168 Foodcourt</title>
 <meta name="theme-color" content="#1b1640">
 <link rel="manifest" href="manifest.webmanifest">
@@ -139,6 +139,22 @@ input[type=checkbox]{width:auto;accent-color:var(--a1)}
 .bar{height:8px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:10px}
 .bar>i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--a1),var(--a2))}
 
+/* rasa aplikasi native (tidak seperti web) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+input,textarea,select,.tbl td{-webkit-user-select:text;user-select:text}
+img,svg{-webkit-user-drag:none}
+
+/* dashboard kepala gudang */
+.kgh{margin:4px 2px 16px}.kgh p{margin-top:2px;font-size:13px}
+.qa{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
+.qab{font:inherit;color:var(--txt);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 8px;font-weight:700;font-size:13px}
+.qab svg{width:26px;height:26px;color:#c4b5fd}.qab:active{transform:scale(.96)}
+.kgs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.kgs>div{padding:14px 16px;cursor:pointer}.kgs b{display:block;font-size:24px;font-weight:800}.kgs span{font-size:12px;color:var(--mut)}
+.mini>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid rgba(255,255,255,.06)}
+.mini>div:first-child{border-top:none}.mini span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mini b{white-space:nowrap;font-size:13px}
+
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:1fr 1fr}}
 @media (max-width:900px){
   .side{position:fixed;z-index:40;left:0;top:0;margin:0;height:100%;border-radius:0 22px 22px 0;transform:translateX(-105%);transition:transform .25s;background:linear-gradient(160deg,rgba(40,32,95,.97),rgba(18,16,50,.97))}
@@ -151,6 +167,16 @@ input[type=checkbox]{width:auto;accent-color:var(--a1)}
   .line{grid-template-columns:1fr 1fr;}
   .line .bsel{grid-column:1/-1}
   h1{font-size:19px}
+  /* iPhone: font input >=16px supaya Safari tidak auto-zoom saat mengetik */
+  input,select,textarea{font-size:16px}
+  .main{padding:calc(8px + env(safe-area-inset-top)) 12px calc(24px + var(--safe-b))}
+  .top{top:calc(4px + env(safe-area-inset-top))}
+  .side{padding-top:calc(18px + env(safe-area-inset-top))}
+  .login{padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + var(--safe-b));min-height:100dvh}
+  .lcard{padding:26px 20px}
+  .qa{grid-template-columns:repeat(6,1fr);gap:10px}
+  .qab{grid-column:span 2}.qab:nth-child(n+4){grid-column:span 3}
+  .qab{padding:14px 4px;font-size:12px}
 }
 </style>
 </head>
@@ -177,6 +203,9 @@ const LN = k => CORE.LOKASI_NAMA[k] || k || '';
 const ALLR = ['admin', 'supervisor', 'kepala_gudang'], SUP = ['admin', 'supervisor'], GDG = ['admin', 'kepala_gudang'];
 const ROLE_NAMA = { admin: 'Administrator', supervisor: 'Supervisor', kepala_gudang: 'Kepala Gudang' };
 const can = roles => ST.user && roles.includes(ST.user.role);
+// Kepala Gudang: menu ringkas & tanpa nominal Rp
+const KG = ['kepala_gudang'], NON_KG = ['admin', 'supervisor'];
+const isKG = () => !!ST.user && ST.user.role === 'kepala_gudang';
 
 const IC = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -193,6 +222,10 @@ const IC = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/>',
   xl: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l4 5M13 13l-4 5"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  in: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  swap: '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/>',
   up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
 };
@@ -336,14 +369,19 @@ const kodeOf = v => String(v || '').split(' — ')[0].trim().toUpperCase();
 /* =================== navigasi =================== */
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', ic: 'home', roles: ALLR, fn: pgDashboard },
-  { id: 'input', label: 'Input Keluar / Masuk', ic: 'plus', roles: GDG, fn: pgInput },
-  { id: 'stok', label: 'Stok Realtime', ic: 'box', roles: ALLR, fn: pgStok },
-  { id: 'riwayat', label: 'Riwayat Transaksi', ic: 'list', roles: ALLR, fn: pgRiwayat },
-  { id: 'kartu', label: 'Kartu Stok', ic: 'card', roles: ALLR, fn: pgKartu },
-  { id: 'mutasi', label: 'Laporan Mutasi', ic: 'chart', roles: ALLR, fn: pgMutasi },
-  { id: 'opname', label: 'Stock Opname', ic: 'check', roles: ALLR, fn: pgOpname },
+  { id: 'input', label: 'Input Keluar / Masuk', ic: 'plus', roles: ['admin'], fn: el => pgInput(el) },
+  { id: 'in_MASUK', label: 'Penerimaan Barang', ic: 'in', roles: KG, fn: el => pgInput(el, 'MASUK') },
+  { id: 'in_TRANSFER', label: 'Transfer Barang', ic: 'swap', roles: KG, fn: el => pgInput(el, 'TRANSFER') },
+  { id: 'in_PEMAKAIAN', label: 'Pengeluaran', ic: 'out', roles: KG, fn: el => pgInput(el, 'PEMAKAIAN') },
+  { id: 'in_RETUR', label: 'Retur', ic: 'undo', roles: KG, fn: el => pgInput(el, 'RETUR') },
+  { id: 'in_WASTE', label: 'Rusak', ic: 'trash', roles: KG, fn: el => pgInput(el, 'WASTE') },
+  { id: 'stok', label: 'Stok', ic: 'box', roles: ALLR, fn: pgStok },
+  { id: 'riwayat', label: 'Riwayat Transaksi', ic: 'list', roles: NON_KG, fn: pgRiwayat },
+  { id: 'kartu', label: 'Kartu Stok', ic: 'card', roles: NON_KG, fn: pgKartu },
+  { id: 'mutasi', label: 'Laporan Mutasi', ic: 'chart', roles: NON_KG, fn: pgMutasi },
+  { id: 'opname', label: 'Stock Opname', ic: 'check', roles: NON_KG, fn: pgOpname },
   { id: 'rekon', label: 'Rekonsiliasi ERP', ic: 'sync', roles: SUP, fn: pgRekon },
-  { id: 'barang', label: 'Master Barang', ic: 'tag', roles: ALLR, fn: pgBarang },
+  { id: 'barang', label: 'Master Barang', ic: 'tag', roles: NON_KG, fn: pgBarang },
   { id: 'users', label: 'Pengguna', ic: 'users', roles: ['admin'], fn: pgUsers },
   { id: 'log', label: 'Log Aktivitas', ic: 'clock', roles: SUP, fn: pgLog },
   { id: 'akun', label: 'Akun & Pengaturan', ic: 'user', roles: ALLR, fn: pgAkun }
@@ -431,6 +469,7 @@ async function start() {
 /* =================== DASHBOARD =================== */
 async function pgDashboard(el) {
   const sup = can(SUP);
+  if (isKG()) return pgDashboardKG(el);
   const draw = async () => {
     const d = await api('dashboard');
     const maxN = Math.max(1, ...d.lokasi.map(l => l.nilai));
@@ -461,18 +500,42 @@ async function pgDashboard(el) {
   ST.timer = setInterval(() => ST.page === 'dashboard' && !$('#modal').classList.contains('on') && draw().catch(() => {}), 20000);
 }
 
+/* Dashboard Kepala Gudang: tanpa nominal Rp, tombol cepat ke 5 menu input */
+async function pgDashboardKG(el) {
+  const QA = [['in_MASUK', 'in', 'Penerimaan'], ['in_TRANSFER', 'swap', 'Transfer'], ['in_PEMAKAIAN', 'out', 'Pengeluaran'], ['in_RETUR', 'undo', 'Retur'], ['in_WASTE', 'trash', 'Rusak']];
+  const draw = async () => {
+    const d = await api('dashboard'), u = ST.user;
+    const tgl = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+    el.innerHTML = `
+      <div class="kgh"><h1>Halo, ${esc((u.nama || u.username).split(' ')[0])} 👋</h1><p class="mut">${tgl}</p></div>
+      <div class="qa">${QA.map(([p, i, l]) => `<button class="qab glass" onclick="go('${p}')">${ic(i, 24)}<span>${l}</span></button>`).join('')}</div>
+      <div class="kgs">
+        <div class="glass"><b>${fmt(d.transaksi_hari_ini)}</b><span>Transaksi hari ini</span></div>
+        <div class="glass" onclick="go('stok')"><b style="color:var(--warn)">${fmt(d.menipis.length)}</b><span>Stok menipis</span></div>
+      </div>
+      <div class="card glass"><div class="mh"><h2>Stok Menipis</h2><button class="btn ghost sm" onclick="go('stok')">Semua stok</button></div>
+        ${d.menipis.length ? `<div class="mini">${d.menipis.slice(0, 8).map(s => `<div><span>${esc(s.nama)}</span><b>${fmt(s.total)} ${statusBadge(s.status)}</b></div>`).join('')}</div>`
+          : '<div class="empty" style="padding:20px">Semua stok aman 👍</div>'}</div>`;
+    ST.exp = null;
+  };
+  await draw();
+  ST.timer = setInterval(() => ST.page === 'dashboard' && !$('#modal').classList.contains('on') && draw().catch(() => {}), 20000);
+}
+
 /* =================== INPUT TRANSAKSI =================== */
-async function pgInput(el) {
+const KG_LABEL = { MASUK: 'Penerimaan Barang', TRANSFER: 'Transfer Barang', PEMAKAIAN: 'Pengeluaran', RETUR: 'Retur', WASTE: 'Rusak' };
+async function pgInput(el, fixed) {
   let stok = await api('stok'), sm = {};
   const idx = () => { sm = {}; stok.forEach(s => sm[s.kode] = s); };
   idx();
   const JN = ['MASUK', 'TRANSFER', 'PEMAKAIAN', 'WASTE', 'RETUR'];
   const DEF = { MASUK: ['', 'GUDANG_UTAMA'], TRANSFER: ['GUDANG_UTAMA', 'BAR'], PEMAKAIAN: ['BAR', ''], WASTE: ['BAR', ''], RETUR: ['GUDANG_UTAMA', ''] };
-  let jenis = ST.inJenis || 'MASUK', lines = [{ kode: '', qty: '', harga: '' }], f = { tanggal: today(), dari: DEF[jenis][0], ke: DEF[jenis][1], supplier: '', ref_nota: '', keterangan: '' };
+  const showHarga = !isKG();
+  let jenis = fixed || ST.inJenis || 'MASUK', lines = [{ kode: '', qty: '', harga: '' }], f = { tanggal: today(), dari: DEF[jenis][0], ke: DEF[jenis][1], supplier: '', ref_nota: '', keterangan: '' };
   const J = () => CORE.JENIS[jenis];
   const draw = () => {
-    el.innerHTML = head('Input Barang Keluar / Masuk', 'Setiap simpan langsung tercatat ke Google Sheet secara real-time') + `
-    <div class="tabs">${JN.map(j => `<div class="tab ${j === jenis ? 'on' : ''}" data-j="${j}">${CORE.JENIS[j].label}</div>`).join('')}</div>
+    el.innerHTML = head(fixed ? (KG_LABEL[jenis] || J().label) : 'Input Barang Keluar / Masuk', 'Setiap simpan langsung tercatat ke Google Sheet secara real-time') + `
+    ${fixed ? '' : `<div class="tabs">${JN.map(j => `<div class="tab ${j === jenis ? 'on' : ''}" data-j="${j}">${CORE.JENIS[j].label}</div>`).join('')}</div>`}
     <div class="card glass">
       <div class="fr">
         <label class="f">Tanggal<input type="date" id="fTgl" max="${today()}" value="${f.tanggal}"></label>
@@ -488,7 +551,7 @@ async function pgInput(el) {
       <div id="lines"></div>
       <div class="acts" style="margin-top:10px;justify-content:space-between">
         <button class="btn ghost" id="addL">+ Tambah Baris</button>
-        <button class="btn" id="save">Simpan ${J().label}</button></div>
+        <button class="btn" id="save">Simpan ${fixed ? (KG_LABEL[jenis] || J().label) : J().label}</button></div>
     </div>`;
     $$('.tab', el).forEach(t => t.onclick = () => { jenis = ST.inJenis = t.dataset.j; f.dari = DEF[jenis][0]; f.ke = DEF[jenis][1]; draw(); });
     const bind = (id, k) => { const x = $('#' + id, el); if (x) x.onchange = x.oninput = () => { f[k] = x.value; if (k === 'dari') drawLines(); }; };
@@ -504,7 +567,7 @@ async function pgInput(el) {
       return `<div class="line" data-i="${i}">
         <div class="bsel"><input list="dlBarang" placeholder="Cari barang…" value="${b ? esc(b.kode + ' — ' + b.nama) : ''}"></div>
         <input type="number" inputmode="decimal" min="0" step="any" placeholder="Qty${b ? ' (' + esc(b.satuan) + ')' : ''}" value="${l.qty}" class="q">
-        ${jenis === 'MASUK' ? `<input type="number" inputmode="numeric" min="0" placeholder="Harga satuan" value="${l.harga}" class="h">` : '<span></span>'}
+        ${jenis === 'MASUK' && showHarga ? `<input type="number" inputmode="numeric" min="0" placeholder="Harga satuan" value="${l.harga}" class="h">` : '<span></span>'}
         <span class="av2">${avail(l.kode)}</span>
         <button class="x" title="Hapus">×</button></div>`;
     }).join('');
@@ -540,12 +603,12 @@ async function pgStok(el) {
   const cols = () => [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'kategori', l: 'Kategori' },
     ...(F.lok === 'ALL' ? CORE.LOKASI.map(l => C.num(l, LN(l))) : [C.num(F.lok, LN(F.lok))]),
     ...(F.lok === 'ALL' ? [C.num('total', 'Total')] : []), { k: 'satuan', l: 'Sat' }, C.num('min_stok', 'Min'),
-    { k: 'status', l: 'Status', f: statusBadge }, C.rp('nilai', 'Nilai')];
+    { k: 'status', l: 'Status', f: statusBadge }, ...(isKG() ? [] : [C.rp('nilai', 'Nilai')])];
   const rows = () => data.filter(s => (!F.kat || s.kategori === F.kat) && (!F.st || s.status === F.st) &&
     (!F.q || (s.kode + ' ' + s.nama).toLowerCase().includes(F.q.toLowerCase())) && (F.lok === 'ALL' || s[F.lok] !== 0 || F.st));
   const drawT = () => {
     const r = rows();
-    $('#tb', el).innerHTML = table(cols(), r, { foot: `<td colspan="${cols().length - 1}">Total nilai (${fmt(r.length)} item)</td><td class="r">${rp(r.reduce((a, s) => a + (F.lok === 'ALL' ? s.nilai : s[F.lok] * s.harga), 0))}</td>` });
+    $('#tb', el).innerHTML = table(cols(), r, isKG() ? { foot: `<td colspan="${cols().length}">${fmt(r.length)} item</td>` } : { foot: `<td colspan="${cols().length - 1}">Total nilai (${fmt(r.length)} item)</td><td class="r">${rp(r.reduce((a, s) => a + (F.lok === 'ALL' ? s.nilai : s[F.lok] * s.harga), 0))}</td>` });
     $('#upd', el).textContent = 'diperbarui ' + new Date().toLocaleTimeString('id-ID');
   };
   const load = async () => { data = await api('stok'); drawT(); };
