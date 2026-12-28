@@ -1081,7 +1081,7 @@ async function pgAdjust(el) {
   const warna = v => v === null ? '' : `<b class="${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}">${v > 0 ? '+' : ''}${fmt(v)}</b>`;
   const ringkas = () => {
     const d = data.map(hit), s = d.filter(x => x);
-    $('#asum', el).textContent = `${d.filter(x => x !== null).length} barang dihitung · ${s.length} selisih (lebih ${fmt(s.filter(x => x > 0).reduce((a, x) => a + x, 0))}, kurang ${fmt(-s.filter(x => x < 0).reduce((a, x) => a + x, 0))})`;
+    $('#asum', el).textContent = `${d.filter(x => x !== null).length} barang dihitung · ${s.length} selisih (lebih ${fmt(s.filter(x => x > 0).reduce((a, x) => a + x, 0))}, kurang ${fmt(s.filter(x => x < 0).reduce((a, x) => a - x, 0))})`;
   };
   const drawT = () => {
     $('#tb', el).innerHTML = table([{ k: 'nama', l: 'Nama Barang', w: 1 }, C.num('sistem', 'Stok Sistem'), C.num('titipan', 'Titipan'), C.tot('harus', 'Seharusnya'),
@@ -1097,7 +1097,7 @@ async function pgAdjust(el) {
     ringkas();
   };
   const muat = async () => { $('#tb', el).innerHTML = '<div class="spin"></div>'; try { await load(); drawT(); } catch (e) { $('#tb', el).innerHTML = `<div class="empty">${esc(e.message)}</div>`; } };
-  el.innerHTML = head('Adjustment Stok', 'Samakan stok sistem dengan stok fisik di akhir bulan, sebelum mulai bulan berikutnya') + `
+  el.innerHTML = head('Adjustment Stok', 'Samakan stok sistem dengan stok fisik di akhir bulan, sebelum mulai bulan berikutnya', `<button class="btn ghost" id="aimp">${ic('up', 16)} Import Excel</button>`) + `
     <div class="card glass"><div class="fr">
       <label class="f">Bulan<input type="month" id="ap" max="${today().slice(0, 7)}" value="${F.periode}"></label>
       <label class="f">Lokasi<select id="al">${lokOpts(F.lokasi)}</select></label>
@@ -1106,6 +1106,31 @@ async function pgAdjust(el) {
       <p class="mut small" style="margin-top:12px">Isi Stok Fisik dengan semua barang yang ada di lokasi, <b>termasuk titipan customer</b>. Barang yang tidak diisi tidak berubah.</p></div>
     <div class="card glass"><div class="mh"><h2 id="ainfo"></h2></div><div id="tb"></div>
       <div class="acts" style="margin-top:12px;justify-content:space-between;align-items:center"><span class="mut small" id="asum"></span><button class="btn" id="as">Simpan Adjustment</button></div></div>`;
+  $('#aimp', el).onclick = () => {
+    const m = modal(`<div class="mh"><div><h2>Import Stok dari Excel</h2><span class="mut small">${esc(namaBulan(F.periode))} · ${LN(F.lokasi)}</span></div><button class="btn ghost sm" data-close>Tutup</button></div>
+      <p class="mut small" style="margin-bottom:12px">Sheet pertama harus punya kolom <b>Kode</b> dan <b>Qty</b>. Angkanya hanya diisikan ke kolom Stok Fisik, dan baru tersimpan setelah Anda klik Simpan Adjustment.</p>
+      <label class="f" style="margin-bottom:12px">Qty di file<select id="im"><option value="0">Tanpa titipan customer</option><option value="1">Sudah termasuk titipan customer</option></select></label>
+      <label class="f">File Excel<input type="file" id="if" accept=".xlsx,.xlsm,.xls,.csv"></label><div id="ir" style="margin-top:14px"></div>`);
+    $('#if', m).onchange = async e => {
+      const f = e.target.files[0]; if (!f) return; e.target.value = '';
+      try {
+        const aoa = await readSheetRows(f), low = r => r.map(c => String(c).trim().toLowerCase());
+        const hr = aoa.findIndex((r, i) => i < 15 && low(r).includes('kode') && low(r).includes('qty'));
+        if (hr < 0) throw new Error('Kolom Kode dan Qty tidak ditemukan di sheet pertama');
+        const h = low(aoa[hr]), ik = h.indexOf('kode'), iq = h.indexOf('qty'), isi = {}, lewat = [];
+        aoa.slice(hr + 1).forEach((r, i) => {
+          const k = String(r[ik]).trim().toUpperCase(); if (!k) return;
+          const d = data.find(x => x.kode === k), q = r[iq] === '' ? NaN : parseQty(r[iq]);
+          const e = !d ? 'tidak ada di master atau bukan tipe STOK' : k in isi ? 'kode dobel' : !(q >= 0) ? 'qty salah' : '';
+          if (e) lewat.push(`Baris ${hr + i + 2} (${k}): ${e}`); else isi[k] = q + ($('#im', m).value === '0' ? d.titipan : 0);
+        });
+        const n = Object.keys(isi).length;
+        $('#ir', m).innerHTML = `<div class="chips"><span class="bd ok" style="cursor:default">${fmt(n)} barang siap diisi</span>${lewat.length ? `<span class="bd bad" style="cursor:default">${fmt(lewat.length)} dilewati</span>` : ''}</div>
+          ${lewat.length ? `<p class="neg small" style="margin-bottom:12px">${lewat.slice(0, 15).map(esc).join('<br>')}</p>` : ''}${n ? '<button class="btn" id="io">Isikan ke Stok Fisik</button>' : ''}`;
+        if (n) $('#io', m).onclick = () => { Object.entries(isi).forEach(([k, q]) => V()[k] = String(Math.round(q * 1000) / 1000)); closeModal(); drawT(); toast(`${fmt(n)} barang terisi. Cek dulu, lalu Simpan Adjustment`); };
+      } catch (x) { $('#ir', m).innerHTML = `<p class="neg">${esc(x.message)}</p>`; }
+    };
+  };
   $('#ap', el).onchange = e => { const v = e.target.value; if (!v || v > today().slice(0, 7)) { e.target.value = F.periode; return toast('Bulan tidak valid', true); } F.periode = v; muat(); };
   $('#al', el).onchange = e => { F.lokasi = e.target.value; muat(); };
   $('#aq', el).oninput = e => { F.q = e.target.value; drawT(); };
