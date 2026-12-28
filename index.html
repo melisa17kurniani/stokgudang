@@ -162,6 +162,15 @@ label.f{min-width:0}
 .kpi .v small{font-size:13px;font-weight:600;color:var(--mut);letter-spacing:0}
 .note{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;margin-bottom:16px;cursor:pointer;font-weight:600}
 
+/* titipan */
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.tcard{padding:16px;border-radius:16px;background:rgba(5,4,20,.22);border:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.tcard .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.tcard .hd>div{min-width:0;overflow-wrap:anywhere}
+.tcard .acts{margin-top:auto}.tcard .acts .btn{flex:1;justify-content:center}
+.titem{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid rgba(255,255,255,.07)}.titem:first-child{border-top:none}.titem b{white-space:nowrap}
+.arow{display:grid;grid-template-columns:1fr 110px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.07)}
+.cek{display:flex;gap:10px;align-items:center;margin:14px 0;font-weight:600;cursor:pointer}.cek input{width:20px;height:20px;flex:none}
+
 /* dashboard kepala gudang */
 .kgh{margin:4px 2px 16px}.kgh p{margin-top:2px;font-size:13px}
 .qa{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
@@ -247,6 +256,8 @@ const IC = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/>',
   xl: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l4 5M13 13l-4 5"/>',
+  jar: '<path d="M6 8h12l-1 13H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2M9.5 14l2 2 3.5-3.5"/>',
+  adj: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   in: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   swap: '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
@@ -314,7 +325,7 @@ async function api(action, p = {}) {
     await new Promise(r => setTimeout(r, 60));
     res = JSON.parse(JSON.stringify(CORE.handle(DemoDB, req)));
   }
-  if (!res.ok) { if (res.code === 'AUTH') { logout(true); } throw new Error(res.error); }
+  if (!res.ok) { if (res.code === 'AUTH') { logout(true); } throw new Error(/^Aksi tidak dikenal/.test(res.error) ? 'Server belum mendukung fitur ini. Perbarui file core.gs di Apps Script dengan core.js terbaru, lalu deploy ulang.' : res.error); }
   return res.data;
 }
 
@@ -371,7 +382,7 @@ function jenisBadge(j) {
   return `<span class="bd ${m[j] || 'mut'}">${esc((CORE.JENIS[j] || {}).label || j)}</span>`;
 }
 function statusBadge(s) {
-  const m = { Aman: 'ok', Menipis: 'warn', Habis: 'bad', POSTED: 'ok', VOID: 'bad', MENUNGGU: 'warn', DISETUJUI: 'ok', DITOLAK: 'bad', COCOK: 'ok', SELISIH: 'bad', YA: 'ok', TIDAK: 'mut' };
+  const m = { Aman: 'ok', Menipis: 'warn', Habis: 'bad', POSTED: 'ok', VOID: 'bad', MENUNGGU: 'warn', DISETUJUI: 'ok', DITOLAK: 'bad', COCOK: 'ok', SELISIH: 'bad', DITITIP: 'info', SEBAGIAN: 'warn', SELESAI: 'ok', BATAL: 'bad', EXPIRED: 'bad', YA: 'ok', TIDAK: 'mut' };
   return `<span class="bd ${m[s] || 'info'}">${esc(s)}</span>`;
 }
 function table(cols, rows, opt = {}) {
@@ -402,10 +413,12 @@ const NAV = [
   { id: 'in_RETUR', label: 'Retur', ic: 'undo', roles: KG, fn: el => pgInput(el, 'RETUR') },
   { id: 'in_WASTE', label: 'Rusak', ic: 'trash', roles: KG, fn: el => pgInput(el, 'WASTE') },
   { id: 'stok', label: 'Stok', ic: 'box', roles: ALLR, fn: pgStok },
+  { id: 'titipan', label: 'Titipan Customer', ic: 'jar', roles: ALLR, fn: pgTitipan },
   { id: 'riwayat', label: 'Riwayat Transaksi', ic: 'list', roles: NON_KG, fn: pgRiwayat },
   { id: 'kartu', label: 'Kartu Stok', ic: 'card', roles: NON_KG, fn: pgKartu },
   { id: 'mutasi', label: 'Laporan Mutasi', ic: 'chart', roles: NON_KG, fn: pgMutasi },
   { id: 'opname', label: 'Stock Opname', ic: 'check', roles: NON_KG, fn: pgOpname },
+  { id: 'adjust', label: 'Adjustment Stok', ic: 'adj', roles: SUP, fn: pgAdjust },
   { id: 'rekon', label: 'Rekonsiliasi ERP', ic: 'sync', roles: SUP, fn: pgRekon },
   { id: 'barang', label: 'Master Barang', ic: 'tag', roles: NON_KG, fn: pgBarang },
   { id: 'users', label: 'Pengguna', ic: 'users', roles: ['admin'], fn: pgUsers },
@@ -517,6 +530,7 @@ async function pgDashboard(el) {
         <div class="kpi glass"><div class="l">Perlu Restock</div><div class="v" style="color:var(--warn)">${fmt(d.menipis.length)} <small>barang</small></div><div class="s">${fmt(d.menipis.length - habis)} menipis · ${fmt(habis)} habis</div></div>
       </div>
       ${d.opname_menunggu ? `<div class="note glass" onclick="go('opname')"><span>${fmt(d.opname_menunggu)} stock opname menunggu persetujuan</span><span class="btn ghost sm">Periksa</span></div>` : ''}
+      ${d.titipan_aktif ? `<div class="note glass" onclick="go('titipan')"><span>${fmt(d.titipan_aktif)} nota titipan belum diambil customer</span><span class="btn ghost sm">Lihat</span></div>` : ''}
       <div class="grid g3" style="margin-bottom:16px">${lok.map((l, i) => `<div class="card glass" style="margin:0">
         <div style="display:flex;justify-content:space-between"><h2><span class="dot" style="background:${['#a78bfa', '#22d3ee', '#f472b6'][i]}"></span>${l.nama}</h2><span class="mut small">${fmt(l.sku)} barang</span></div>
         <div style="font-size:20px;font-weight:800;margin-top:10px">${fmt(l.qty)} <span class="mut small">${esc(sat)}</span></div><div class="bar"><i style="width:${Math.max(0, l.qty) / maxN * 100}%"></i></div></div>`).join('')}</div>
@@ -544,6 +558,7 @@ async function pgDashboardKG(el) {
         <div class="glass"><b>${fmt(d.transaksi_hari_ini)}</b><span>Transaksi hari ini</span></div>
         <div class="glass" onclick="go('stok')"><b style="color:var(--warn)">${fmt(d.menipis.length)}</b><span>Stok menipis</span></div>
       </div>
+      ${d.titipan_aktif ? `<div class="note glass" onclick="go('titipan')"><span>${fmt(d.titipan_aktif)} nota titipan belum diambil customer</span><span class="btn ghost sm">Lihat</span></div>` : ''}
       <div class="card glass"><div class="mh"><h2>Stok Menipis</h2><button class="btn ghost sm" onclick="go('stok')">Semua stok</button></div>
         ${d.menipis.length ? `<div class="mini">${d.menipis.slice(0, 8).map(s => `<div><span>${esc(s.nama)}</span><b>${fmt(s.total)} ${statusBadge(s.status)}</b></div>`).join('')}</div>`
           : '<div class="empty" style="padding:20px">Semua stok aman 👍</div>'}</div>`;
@@ -679,6 +694,201 @@ async function pgStok(el) {
   ST.exp = () => exportXLSX('Stok_' + (F.lok === 'ALL' ? 'Semua' : F.lok), { Stok: { cols: cols(), rows: rows() } });
 }
 
+/* =================== TITIPAN CUSTOMER =================== */
+// Barang sudah terjual tapi dititip customer. Dicatat terpisah, tidak memengaruhi stok.
+const umurHari = t => Math.max(0, Math.round((new Date(today()) - new Date(t)) / 864e5));
+const sisaHari = t => Math.round((new Date(t) - new Date(today())) / 864e5);
+const titipAktif = o => o.status === 'DITITIP' || o.status === 'SEBAGIAN';
+async function pgTitipan(el) {
+  const F = ST.fTt || (ST.fTt = { st: 'AKTIF', q: '' });
+  let data = [];
+  const load = async () => {
+    data = await api('listTitipan'); data.forEach(o => o.sisaAda = titipAktif(o) || o.status === 'EXPIRED');
+  };
+  const cocok = o => !F.q || [o.ref_nota, o.customer, o.telp, o.no_titip, ...o.items.map(i => i.nama_barang)].join(' ').toLowerCase().includes(F.q.toLowerCase());
+  const ada = { AKTIF: titipAktif, SELESAI: o => o.status === 'SELESAI', EXPIRED: o => o.status === 'EXPIRED', ALL: () => true };
+  const rows = () => data.filter(o => cocok(o) && ada[F.st](o));
+  const drawT = () => {
+    const r = rows(), all = data.filter(cocok);
+    $('#tb', el).innerHTML = `<div class="chips" style="margin-top:0">${[['AKTIF', 'Belum diambil', 'warn'], ['SELESAI', 'Sudah diambil', 'ok'], ['EXPIRED', 'Expired', 'bad'], ['ALL', 'Semua', 'vio']]
+      .map(([k, l, c]) => `<span class="bd ${c} ${F.st === k ? 'on' : ''}" data-st="${k}">${l}: ${fmt(all.filter(ada[k]).length)}</span>`).join('')}</div>` +
+      (r.length ? `<div class="tgrid">${r.slice(0, 200).map(o => `<div class="tcard">
+        <div class="hd"><div><b style="font-size:15px">Nota ${esc(o.ref_nota)}</b>${o.customer ? `<div class="mut small">${esc(o.customer)}</div>` : ''}</div>${statusBadge(o.status)}</div>
+        <div>${o.items.map(i => `<div class="titem"><span>${esc(i.nama_barang)}</span><b>${o.sisaAda ? `sisa ${fmt(i.sisa)}` : fmt(i.qty)} ${esc(i.satuan)}</b></div>`).join('')}</div>
+        <div class="mut small">${esc(o.tanggal)}${titipAktif(o) ? ` · ${umurHari(o.tanggal) ? umurHari(o.tanggal) + ' hari' : 'hari ini'}` : ''} · ${esc(LN(o.lokasi))}${o.sisaAda ? `<br><span class="${o.status === 'EXPIRED' || sisaHari(o.expired) <= 30 ? 'neg' : ''}">Expired ${esc(o.expired)}</span>` : ''}</div>
+        <div class="acts">${titipAktif(o) ? `<button class="btn sm" data-a="${esc(o.no_titip)}">Ambil</button>` : ''}<button class="btn ghost sm" data-d="${esc(o.no_titip)}">Detail</button></div></div>`).join('')}</div>
+        ${r.length > 200 ? '<div class="mut small" style="margin-top:8px">Menampilkan 200 terbaru. Gunakan pencarian untuk yang lain.</div>' : ''}`
+        : `<div class="empty">${F.q ? 'Titipan tidak ditemukan' : F.st === 'AKTIF' ? 'Tidak ada titipan yang belum diambil' : 'Belum ada data'}</div>`);
+    $$('[data-st]', el).forEach(c => c.onclick = () => { F.st = c.dataset.st; drawT(); });
+    const get = no => data.find(o => o.no_titip === no);
+    $$('[data-a]', el).forEach(b => b.onclick = () => titipAmbil(get(b.dataset.a), refresh));
+    $$('[data-d]', el).forEach(b => b.onclick = () => titipDetail(get(b.dataset.d), refresh));
+  };
+  const refresh = async () => { await load(); if (ST.page === 'titipan') drawT(); };
+  await load();
+  el.innerHTML = head('Titipan Customer', 'Barang yang sudah terjual tapi dititip customer. Tidak mengubah stok', (can(SUP) ? `<button class="btn ghost" id="timp">${ic('up', 16)} Import Excel</button>` : '') + `<button class="btn" id="tnew">${ic('plus', 16)} Titip Baru</button>`) + `
+    <div class="tabs"><div class="tab on" data-t="nota">Daftar Nota</div><div class="tab" data-t="rekap">Rekap per Barang</div></div>
+    <div class="card glass" id="tcari"><label class="f">Cari nota / customer / barang<input id="tq" value="${esc(F.q)}" placeholder="Ketik no. nota yang diserahkan customer"></label></div>
+    <div class="card glass" id="tb"></div>`;
+  $('#tnew', el).onclick = () => titipForm(el);
+  $('#tq', el).oninput = e => { F.q = e.target.value; drawT(); };
+  drawT();
+  $$('.tab', el).forEach(t => t.onclick = () => {
+    $$('.tab', el).forEach(x => x.classList.toggle('on', x === t));
+    const rk = t.dataset.t === 'rekap'; $('#tcari', el).style.display = rk ? 'none' : '';
+    rk ? titipRekap($('#tb', el), data) : drawT(); setExport(rk ? $('#tb', el)._exp : expNota);
+  });
+  if ($('#timp', el)) $('#timp', el).onclick = () => titipImport(data, () => go('titipan'));
+  const expNota = () => {
+    const d = rows().flatMap(o => o.items.map(i => Object.assign({}, o, i, { status: o.status })));
+    const a = rows().flatMap(o => o.ambil.map(x => Object.assign({ customer: o.customer, ref_nota: o.ref_nota }, x)));
+    const c = (k, l) => ({ k, l });
+    exportXLSX('Titipan', {
+      Titipan: { cols: [c('tanggal', 'Tanggal'), c('ref_nota', 'No. Nota'), c('customer', 'Customer'), c('telp', 'No. HP'), c('kode', 'Kode'), c('nama_barang', 'Barang'), c('satuan', 'Sat'), c('qty', 'Dititip'), c('diambil', 'Diambil'), c('sisa', 'Sisa'), c('expired', 'Tgl Expired'), C.lok('lokasi', 'Lokasi'), c('status', 'Status'), c('keterangan', 'Keterangan'), c('user', 'User')], rows: d },
+      Pengambilan: { cols: [c('tanggal', 'Tgl Ambil'), c('ref_nota', 'No. Nota'), c('customer', 'Customer'), c('kode', 'Kode'), c('nama_barang', 'Barang'), c('satuan', 'Sat'), c('qty', 'Qty'), c('keterangan', 'Catatan'), c('user', 'User'), c('status', 'Status')], rows: a }
+    });
+  };
+  ST.exp = expNota;
+}
+// Rekap sama dengan kolom Titipan di sheet Master: stok awal + masuk − keluar − expired = stok titipan
+function titipRekap(box, data) {
+  const F = ST.fTr || (ST.fTr = { from: firstOfMonth(), to: today() });
+  const cols = [{ k: 'nama', l: 'Nama Barang', w: 1 }, C.num('awal', 'Stok Awal'), C.num('masuk', 'Masuk'), C.num('keluar', 'Keluar'), C.num('exp', 'Expired'), C.tot('akhir', 'Stok Titipan'), { k: 'satuan', l: 'Sat' }];
+  box.innerHTML = `<div class="fr" style="margin-bottom:14px"><label class="f">Dari<input type="date" id="ra" value="${F.from}"></label><label class="f">Sampai<input type="date" id="rb" max="${today()}" value="${F.to}"></label></div><div id="rt"></div>`;
+  let r = [];
+  const draw = () => {
+    F.from = $('#ra', box).value || firstOfMonth(); F.to = $('#rb', box).value || today();
+    const m = {};
+    const add = (i, tgl, k, q) => { if (tgl > F.to || !q) return; const x = m[i.kode] = m[i.kode] || { nama: i.nama_barang, satuan: i.satuan, awal: 0, masuk: 0, keluar: 0, exp: 0 }; if (tgl < F.from) x.awal += k === 'masuk' ? q : -q; else x[k] += q; };
+    data.filter(o => !o.batal).forEach(o => {
+      o.items.forEach(i => { add(i, o.tanggal, 'masuk', i.qty); if (o.status === 'EXPIRED') add(i, o.expired, 'exp', i.sisa); });
+      o.ambil.filter(a => a.status !== 'VOID').forEach(a => add(a, a.tanggal, 'keluar', a.qty));
+    });
+    r = Object.values(m).map(x => Object.assign(x, { akhir: x.awal + x.masuk - x.keluar - x.exp })).filter(x => x.awal || x.masuk || x.keluar || x.exp).sort((a, b) => a.nama.localeCompare(b.nama));
+    $('#rt', box).innerHTML = table(cols, r, { empty: 'Tidak ada titipan di periode ini', foot: '<td>Total qty</td>' + ['awal', 'masuk', 'keluar', 'exp', 'akhir'].map(k => `<td class="r">${fmt(sum(r, k))}</td>`).join('') + `<td>${esc(satOf(r))}</td>` });
+  };
+  $('#ra', box).onchange = $('#rb', box).onchange = draw;
+  draw();
+  box._exp = () => exportXLSX(`Rekap_Titipan_${F.from}_${F.to}`, { Rekap: { cols, rows: r } });
+}
+const tglExcel = v => {
+  if (typeof v === 'number') return new Date(Math.round((Math.floor(v) - 25569) * 864e5)).toISOString().slice(0, 10);
+  const s = String(v ?? '').trim(); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '';
+};
+// Baca sheet "Titipan" dari file Titipan MC: Tgl Titip | No nota | nama brg | qty | Status | Tgl Ambil
+function bacaTitipan(wb) {
+  const nm = wb.SheetNames.find(n => n.trim().toLowerCase() === 'titipan');
+  if (!nm) throw new Error('Sheet "Titipan" tidak ditemukan di file ini');
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, defval: '', raw: true });
+  const h = aoa[0].map(x => String(x).trim().toLowerCase()), c = n => h.indexOf(n);
+  const ix = { t: c('tgl titip'), n: c('no nota'), b: c('nama brg'), q: c('qty'), s: c('status'), a: c('tgl ambil') };
+  if (Object.values(ix).some(i => i < 0)) throw new Error('Kolom harus: Tgl Titip, No nota, nama brg, qty, Status, Tgl Ambil');
+  const ada = new Set((ST.meta.barang || []).map(b => String(b.nama).trim().toLowerCase())), rows = [], salah = [];
+  aoa.slice(1).forEach((r, i) => {
+    if (!String(r[ix.n]).trim() && !String(r[ix.b]).trim()) return;
+    const st = String(r[ix.s]).trim().toLowerCase(), amb = /^(sudah )?(di)?ambil$/.test(st);
+    const o = { tanggal: tglExcel(r[ix.t]), ref_nota: String(r[ix.n]).trim(), nama: String(r[ix.b]).trim(), qty: r[ix.q], tgl_ambil: amb ? tglExcel(r[ix.a]) : '' };
+    const e = !o.ref_nota ? 'no. nota kosong' : !o.tanggal ? 'tgl titip salah' : !ada.has(o.nama.toLowerCase()) ? `barang "${o.nama}" tidak ada di master` : !(+o.qty > 0) ? 'qty salah'
+      : !amb && st !== 'titip' ? `status "${st}" tidak dikenal` : amb && (!o.tgl_ambil || o.tgl_ambil < o.tanggal) ? 'tgl ambil salah' : '';
+    e ? salah.push(`Baris ${i + 2}: ${e}`) : rows.push(o);
+  });
+  return { rows, salah };
+}
+function titipImport(data, after) {
+  const m = modal(`<div class="mh"><h2>Import Titipan dari Excel</h2><button class="btn ghost sm" data-close>Tutup</button></div>
+    <p class="mut small" style="margin-bottom:12px">Pilih file Titipan MC (.xlsm / .xlsx). Yang dibaca hanya sheet "Titipan". Nota yang sudah ada di app dilewati.</p>
+    <div class="fr"><label class="f">File Excel<input type="file" id="xf" accept=".xlsm,.xlsx,.xls"></label><label class="f">Disimpan di<select id="xl">${lokOpts('GUDANG_UTAMA')}</select></label></div>
+    <div id="xr" style="margin-top:14px"></div>`);
+  $('#xf', m).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; const box = $('#xr', m); box.innerHTML = '<div class="spin"></div>';
+    try {
+      const { rows, salah } = bacaTitipan(XLSX.read(await f.arrayBuffer(), { type: 'array' }));
+      const akt = rows.filter(r => !r.tgl_ambil), nota = a => new Set(a.map(r => r.ref_nota.toUpperCase() + r.tanggal)).size;
+      box.innerHTML = `<div class="chips"><span class="bd vio" style="cursor:default">${fmt(nota(rows))} nota</span><span class="bd warn" style="cursor:default">Belum diambil: ${fmt(nota(akt))} nota, ${fmt(sum(akt.map(r => ({ q: r.qty })), 'q'))} qty</span></div>
+        ${salah.length ? `<p class="neg small" style="margin-bottom:12px">${fmt(salah.length)} baris bermasalah. Perbaiki di Excel lalu pilih file lagi:<br>${salah.slice(0, 10).map(esc).join('<br>')}</p>` : rows.length ? '<button class="btn" id="xo">Import</button>' : 'Tidak ada data'}`;
+      if ($('#xo', m)) $('#xo', m).onclick = () => busy($('#xo', m), async () => { const r = await api('importTitipan', { rows, lokasi: $('#xl', m).value }); closeModal(); toast(`${fmt(r.baru)} nota masuk, ${fmt(r.lewat)} dilewati`); after(); });
+    } catch (x) { box.innerHTML = `<p class="neg">${esc(x.message)}</p>`; }
+  };
+}
+function titipForm(el) {
+  const f = { tanggal: today(), ref_nota: '', customer: '', telp: '', lokasi: 'GUDANG_UTAMA', keterangan: '' };
+  let lines = [{ kode: '', qty: '' }];
+  el.innerHTML = `<div class="ph"><div><h1>Titip Baru</h1><p>Isi hanya barang yang belum dihabiskan customer</p></div><div class="acts"><button class="btn ghost" id="bk">Kembali</button></div></div>
+    <div class="card glass"><div class="fr">
+      <label class="f">No. Nota Penjualan<input data-f="ref_nota" autocomplete="off" placeholder="Wajib"></label>
+      <label class="f">Nama Customer<input data-f="customer" autocomplete="off" placeholder="Opsional"></label>
+      <label class="f">No. HP<input data-f="telp" type="tel" autocomplete="off" placeholder="Opsional"></label>
+      <label class="f">Tanggal<input data-f="tanggal" type="date" max="${today()}" value="${f.tanggal}"></label>
+      <label class="f">Disimpan di<select data-f="lokasi">${lokOpts(f.lokasi)}</select></label>
+      <label class="f">Keterangan<input data-f="keterangan" placeholder="Opsional"></label></div></div>
+    <div class="card glass"><div class="mh"><h2>Barang Dititip</h2><span class="mut small">Ketik kode / nama barang</span></div><div id="lines"></div>
+      <div class="acts" style="margin-top:10px;justify-content:space-between"><button class="btn ghost" id="addL">+ Tambah Baris</button><button class="btn" id="save">Simpan Titipan</button></div></div>`;
+  $$('[data-f]', el).forEach(x => x.oninput = x.onchange = () => f[x.dataset.f] = x.value);
+  const find = v => { const t = v.toLowerCase().split(/\s+/).filter(Boolean); return t.length ? stokBarang().filter(b => { const s = (b.kode + ' ' + b.nama).toLowerCase(); return t.every(w => s.includes(w)); }) : []; };
+  const draw = () => {
+    $('#lines', el).innerHTML = lines.map((l, i) => {
+      const b = stokBarang().find(x => x.kode === l.kode);
+      return `<div class="line" data-i="${i}"><div class="bsel"><input placeholder="Cari barang…" autocomplete="off" autocorrect="off" spellcheck="false" value="${b ? esc(b.kode + ' — ' + b.nama) : ''}"><div class="sg"></div></div>
+        <input type="number" inputmode="decimal" min="0" step="any" placeholder="Qty" value="${esc(l.qty)}" class="q"><span class="av2">${b ? esc(b.satuan) : ''}</span><button class="x" title="Hapus">×</button></div>`;
+    }).join('');
+    $$('.line', el).forEach(row => {
+      const i = +row.dataset.i, l = lines[i], bi = $('.bsel input', row), sg = $('.sg', row);
+      const pick = k => { l.kode = k; draw(); $(`.line[data-i="${i}"] .q`, el).focus(); };
+      bi.oninput = () => {
+        l.kode = ''; const m = find(bi.value).slice(0, 30);
+        sg.innerHTML = m.length ? m.map(b => `<div data-k="${esc(b.kode)}"><b>${esc(b.nama)}</b><span>${esc(b.kode)} · ${esc(b.satuan)}</span></div>`).join('') : '<p>Barang tidak ditemukan</p>';
+        sg.classList.toggle('on', !!bi.value.trim());
+      };
+      sg.onpointerdown = e => e.preventDefault();
+      sg.onclick = e => { const d = e.target.closest('[data-k]'); if (d) pick(d.dataset.k); };
+      bi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const d = $('[data-k]', sg); if (d) pick(d.dataset.k); } };
+      bi.onblur = () => setTimeout(() => sg.classList.remove('on'), 150);
+      $('.q', row).oninput = e => l.qty = e.target.value;
+      $('.x', row).onclick = () => { lines.splice(i, 1); if (!lines.length) lines.push({ kode: '', qty: '' }); draw(); };
+    });
+  };
+  draw();
+  $('#addL', el).onclick = () => { lines.push({ kode: '', qty: '' }); draw(); $$('.bsel input', el).pop().focus(); };
+  $('#bk', el).onclick = () => go('titipan');
+  $('#save', el).onclick = () => busy($('#save', el), async () => {
+    if ($$('.line', el).some((r, i) => !lines[i].kode && ($('.bsel input', r).value.trim() || lines[i].qty))) throw new Error('Ada baris yang barangnya belum dipilih dari daftar');
+    await api('addTitipan', Object.assign({ items: lines.filter(l => l.kode) }, f));
+    toast(`Titipan nota ${f.ref_nota} tersimpan`); go('titipan');
+  });
+}
+function titipAmbil(o, after) {
+  const it = o.items.filter(i => i.sisa > 0);
+  const m = modal(`<div class="mh"><div><h2>Ambil Titipan · Nota ${esc(o.ref_nota)}</h2><span class="mut small">${o.customer ? esc(o.customer) + ' · ' : ''}dititip ${esc(o.tanggal)} · ${esc(LN(o.lokasi))}</span></div><button class="btn ghost sm" data-close>Tutup</button></div>
+    ${it.map(i => `<div class="arow"><div>${esc(i.nama_barang)}<div class="mut small">Sisa ${fmt(i.sisa)} ${esc(i.satuan)}</div></div><input type="number" inputmode="decimal" min="0" max="${i.sisa}" step="any" data-q="${esc(i.kode)}" value="${i.sisa}"></div>`).join('')}
+    <label class="cek"><input type="checkbox" id="nt"><span>Nota ${esc(o.ref_nota)} sudah diserahkan customer dan cocok</span></label>
+    <label class="f" style="margin-bottom:12px">Tanggal ambil<input type="date" id="at" min="${o.tanggal}" max="${today()}" value="${today()}"></label>
+    <label class="f">Catatan<input id="ak" placeholder="Opsional, mis. diambil oleh temannya"></label>
+    <div class="acts" style="margin-top:14px"><button class="btn ok" id="as">Simpan Pengambilan</button></div>`);
+  $('#as', m).onclick = () => busy($('#as', m), async () => {
+    if (!$('#nt', m).checked) throw new Error('Centang dulu bahwa nota sudah diserahkan');
+    await api('ambilTitipan', { no_titip: o.no_titip, nota_ok: true, tanggal: $('#at', m).value, keterangan: $('#ak', m).value, items: $$('[data-q]', m).map(x => ({ kode: x.dataset.q, qty: x.value })) });
+    closeModal(); toast('Pengambilan tersimpan'); await after();
+  });
+}
+function titipDetail(o, after) {
+  const sup = can(SUP);
+  const m = modal(`<div class="mh"><div><h2>Nota ${esc(o.ref_nota)}</h2><span class="mut small">${[o.customer, o.telp, 'expired ' + o.expired].filter(Boolean).map(esc).join(' · ')}</span></div><div class="acts">${statusBadge(o.status)}<button class="btn ghost sm" data-close>Tutup</button></div></div>
+    <p class="mut small" style="margin-bottom:12px">${esc(o.no_titip)} · dititip ${esc(o.tanggal)} · ${esc(LN(o.lokasi))} · dicatat ${esc(o.user)}${o.keterangan ? ' · ' + esc(o.keterangan) : ''}${o.batal ? `<br>Dibatalkan ${esc(o.void_oleh)}: ${esc(o.void_alasan)}` : ''}</p>
+    ${table([{ k: 'nama_barang', l: 'Barang', w: 1 }, C.num('qty', 'Dititip'), C.num('diambil', 'Diambil'), C.tot('sisa', 'Sisa'), { k: 'satuan', l: 'Sat' }], o.items)}
+    <h2 style="margin:18px 0 10px">Riwayat Pengambilan</h2>
+    ${table([{ k: 'tanggal', l: 'Tgl Ambil' }, { k: 'nama_barang', l: 'Barang', w: 1 }, C.num('qty', 'Qty'), { k: 'keterangan', l: 'Catatan' }, { k: 'user', l: 'User' },
+      { k: 'status', l: 'Status', f: (v, r) => v === 'VOID' ? statusBadge('BATAL') : sup ? `<button class="btn bad sm" data-va="${esc(r.no_ambil)}">Batal</button>` : statusBadge('SELESAI') }], o.ambil, { empty: 'Belum ada yang diambil' })}
+    ${sup && (o.status === 'DITITIP' || o.status === 'EXPIRED') && !o.items.some(i => i.diambil) ? '<div class="acts" style="margin-top:14px"><button class="btn bad sm" id="vt">Batalkan Titipan</button></div>' : ''}`, { wide: 1 });
+  const batal = no_ambil => {
+    const d = modal(`<div class="mh"><h2>Batalkan ${no_ambil ? 'pengambilan' : 'titipan'} nota ${esc(o.ref_nota)}?</h2><button class="btn ghost sm" data-close>Tutup</button></div>
+      <p class="mut small" style="margin-bottom:12px">${no_ambil ? 'Semua barang di pengambilan ini kembali menjadi sisa titipan.' : 'Data tetap tersimpan dengan tanda batal.'}</p>
+      <label class="f">Alasan pembatalan<input id="al" placeholder="mis. salah input qty"></label><div class="acts" style="margin-top:14px"><button class="btn bad" id="ok">Batalkan</button></div>`);
+    $('#ok', d).onclick = () => busy($('#ok', d), async () => { await api('voidTitipan', { no_titip: o.no_titip, no_ambil, alasan: $('#al', d).value }); closeModal(); toast('Dibatalkan'); await after(); });
+  };
+  $$('[data-va]', m).forEach(b => b.onclick = () => batal(b.dataset.va));
+  if ($('#vt', m)) $('#vt', m).onclick = () => batal('');
+}
+
 /* =================== RIWAYAT =================== */
 async function pgRiwayat(el) {
   const F = ST.fRw || (ST.fRw = { from: firstOfMonth(), to: today(), jenis: 'ALL', lokasi: 'ALL', cari: '' });
@@ -747,7 +957,7 @@ async function pgMutasi(el) {
   let data = [];
   const cols = [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'satuan', l: 'Sat' }, C.num('awal', 'Saldo Awal'), C.num('masuk', 'Penerimaan'),
     C.num('transfer_masuk', 'Transfer Masuk'), C.num('transfer_keluar', 'Transfer Keluar'), C.num('pemakaian', 'Pemakaian'), C.num('waste', 'Rusak/Exp'),
-    C.num('retur', 'Retur'), C.num('penyesuaian', 'Penyesuaian'), C.tot('akhir', 'Saldo Akhir')];
+    C.num('retur', 'Retur'), C.num('penyesuaian', 'Adjustment'), C.tot('akhir', 'Saldo Akhir')];
   el.innerHTML = head('Laporan Mutasi Stok', 'Saldo awal + masuk − keluar = saldo akhir. Dipakai untuk dicocokkan dengan Accurate / Buka Nota') + `
     <div class="card glass"><div class="fr">
       <label class="f">Dari<input type="date" id="a" value="${F.from}"></label><label class="f">Sampai<input type="date" id="b" value="${F.to}"></label>
@@ -772,6 +982,8 @@ async function pgOpname(el) {
   const gdg = can(GDG);
   const F = ST.fOp || (ST.fOp = { lokasi: 'GUDANG_UTAMA', tanggal: today(), kat: '', q: '', show: false, val: {} });
   let stok = gdg ? await api('stok') : [], batches = [];
+  const tit = {}; // qty titipan customer per lokasi & kode, supaya tidak ikut terhitung
+  if (gdg) (await api('listTitipan').catch(() => [])).forEach(o => o.batal || o.items.forEach(i => { if (i.sisa > 0 && o.status !== 'EXPIRED') { const t = tit[o.lokasi] = tit[o.lokasi] || {}; t[i.kode] = (t[i.kode] || 0) + i.sisa; } }));
   const bcols = [{ k: 'batch', l: 'No. Opname' }, { k: 'tanggal', l: 'Tanggal' }, C.lok('lokasi', 'Lokasi'), { k: 'user', l: 'Dihitung Oleh' }, C.num('item', 'Item'),
     C.num('item_selisih', 'Item Selisih'),
     { k: 'status', l: 'Status', f: statusBadge }, { k: 'disetujui_oleh', l: 'Diproses Oleh' }, { k: 'batch', l: '', f: v => `<button class="btn ghost sm" data-b="${esc(v)}">Detail</button>` }];
@@ -793,6 +1005,7 @@ async function pgOpname(el) {
     const v = F.val[F.lokasi] || (F.val[F.lokasi] = {});
     $('#olist', el).innerHTML = table([{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'kategori', l: 'Kategori' }, { k: 'satuan', l: 'Sat' },
       ...(F.show ? [{ k: 'kode', l: 'Stok Sistem', n: 1, f: k => fmt((sm[k] || {})[F.lokasi] || 0) }] : []),
+      ...(tit[F.lokasi] ? [{ k: 'kode', l: 'Titipan (jangan dihitung)', n: 1, f: k => tit[F.lokasi][k] ? `<b style="color:var(--warn)">${fmt(tit[F.lokasi][k])}</b>` : '' }] : []),
       { k: 'kode', l: 'Stok Fisik', f: k => `<input type="number" inputmode="decimal" min="0" step="any" data-k="${esc(k)}" value="${esc(v[k]?.fisik ?? '')}" style="width:110px;padding:7px 10px">` },
       { k: 'kode', l: 'Catatan', f: k => `<input data-n="${esc(k)}" value="${esc(v[k]?.ket ?? '')}" style="width:180px;padding:7px 10px">` }], its, { limit: 600 });
     $$('[data-k]', el).forEach(i => i.oninput = () => { (v[i.dataset.k] = v[i.dataset.k] || {}).fisik = i.value; cnt(); });
@@ -842,6 +1055,78 @@ async function opnameDetail(batch, after) {
   $('#mx', m).onclick = () => exportXLSX('Opname_' + batch, { Opname: { cols, rows } });
   const act = setuju => async () => { const r = await api('approveOpname', { batch, setuju, catatan: $('#cat', m).value }); closeModal(); toast(setuju ? `Disetujui · ${r.penyesuaian} penyesuaian dibuat` : 'Opname ditolak'); after(); };
   if ($('#setuju', m)) { $('#setuju', m).onclick = () => busy($('#setuju', m), act(true)); $('#tolak', m).onclick = () => busy($('#tolak', m), act(false)); }
+}
+
+/* =================== ADJUSTMENT AKHIR BULAN =================== */
+// Sama dengan sheet Master: selisih = fisik (termasuk titipan) − (stok sistem + titipan). Hasilnya jadi stok awal bulan berikutnya.
+const akhirBulan = p => { const [y, m] = p.split('-').map(Number), d = p + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0'); return d > today() ? today() : d; };
+const namaBulan = p => new Date(p + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+async function pgAdjust(el) {
+  const F = ST.fAd || (ST.fAd = { periode: today().slice(0, 7), lokasi: 'GUDANG_UTAMA', q: '', all: false, val: {} });
+  let data = [];
+  const V = () => F.val[F.periode + F.lokasi] || (F.val[F.periode + F.lokasi] = {});
+  const hit = r => { const f = V()[r.kode]; return f === undefined || f === '' ? null : Math.round((+f - r.harus) * 1000) / 1000; };
+  const load = async () => {
+    const tgl = akhirBulan(F.periode);
+    const [mt, tt] = await Promise.all([api('mutasi', { from: F.periode + '-01', to: tgl, lokasi: F.lokasi }), api('listTitipan').catch(() => [])]);
+    const t = {}; // sisa titipan per tanggal adjustment
+    tt.forEach(o => {
+      if (o.batal || o.lokasi !== F.lokasi || o.tanggal > tgl || o.expired <= tgl) return;
+      o.items.forEach(i => t[i.kode] = (t[i.kode] || 0) + i.qty);
+      o.ambil.forEach(a => { if (a.status !== 'VOID' && a.tanggal <= tgl) t[a.kode] -= a.qty; });
+    });
+    data = mt.map(r => ({ kode: r.kode, nama: r.nama, satuan: r.satuan, sistem: r.akhir, adj: r.penyesuaian, titipan: t[r.kode] || 0, harus: Math.round((r.akhir + (t[r.kode] || 0)) * 1000) / 1000 }));
+  };
+  const rows = () => data.filter(r => (F.all || F.q || r.harus || r.adj || V()[r.kode]) && (!F.q || (r.kode + ' ' + r.nama).toLowerCase().includes(F.q.toLowerCase())));
+  const warna = v => v === null ? '' : `<b class="${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}">${v > 0 ? '+' : ''}${fmt(v)}</b>`;
+  const ringkas = () => {
+    const d = data.map(hit), s = d.filter(x => x);
+    $('#asum', el).textContent = `${d.filter(x => x !== null).length} barang dihitung · ${s.length} selisih (lebih ${fmt(s.filter(x => x > 0).reduce((a, x) => a + x, 0))}, kurang ${fmt(-s.filter(x => x < 0).reduce((a, x) => a + x, 0))})`;
+  };
+  const drawT = () => {
+    $('#tb', el).innerHTML = table([{ k: 'nama', l: 'Nama Barang', w: 1 }, C.num('sistem', 'Stok Sistem'), C.num('titipan', 'Titipan'), C.tot('harus', 'Seharusnya'),
+      { k: 'kode', l: 'Stok Fisik', f: k => `<input type="number" inputmode="decimal" min="0" step="any" data-k="${esc(k)}" value="${esc(V()[k] ?? '')}" style="width:100px;padding:7px 10px">` },
+      { k: 'kode', l: 'Adjustment', n: 1, f: (k, r) => `<span data-s="${esc(k)}">${warna(hit(r))}</span>` },
+      { k: 'kode', l: 'Stok Bulan Depan', n: 1, f: (k, r) => `<span data-n="${esc(k)}">${fmt(r.sistem + (hit(r) || 0))}</span>` },
+      C.num('adj', 'Sudah Di-adjust'), { k: 'satuan', l: 'Sat' }], rows(), { limit: 600, empty: 'Tidak ada stok di lokasi ini' });
+    $$('#tb [data-k]', el).forEach(i => i.oninput = () => {
+      const r = data.find(x => x.kode === i.dataset.k); V()[r.kode] = i.value;
+      $(`[data-s="${r.kode}"]`, el).innerHTML = warna(hit(r)); $(`[data-n="${r.kode}"]`, el).textContent = fmt(r.sistem + (hit(r) || 0)); ringkas();
+    });
+    $('#ainfo', el).textContent = `Stok per ${akhirBulan(F.periode)} · ${LN(F.lokasi)}`;
+    ringkas();
+  };
+  const muat = async () => { $('#tb', el).innerHTML = '<div class="spin"></div>'; try { await load(); drawT(); } catch (e) { $('#tb', el).innerHTML = `<div class="empty">${esc(e.message)}</div>`; } };
+  el.innerHTML = head('Adjustment Stok', 'Samakan stok sistem dengan stok fisik di akhir bulan, sebelum mulai bulan berikutnya') + `
+    <div class="card glass"><div class="fr">
+      <label class="f">Bulan<input type="month" id="ap" max="${today().slice(0, 7)}" value="${F.periode}"></label>
+      <label class="f">Lokasi<select id="al">${lokOpts(F.lokasi)}</select></label>
+      <label class="f">Cari<input id="aq" value="${esc(F.q)}" placeholder="Kode / nama barang"></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-bottom:10px"><input type="checkbox" id="aa" ${F.all ? 'checked' : ''}> Tampilkan stok kosong</label></div>
+      <p class="mut small" style="margin-top:12px">Isi Stok Fisik dengan semua barang yang ada di lokasi, <b>termasuk titipan customer</b>. Barang yang tidak diisi tidak berubah.</p></div>
+    <div class="card glass"><div class="mh"><h2 id="ainfo"></h2></div><div id="tb"></div>
+      <div class="acts" style="margin-top:12px;justify-content:space-between;align-items:center"><span class="mut small" id="asum"></span><button class="btn" id="as">Simpan Adjustment</button></div></div>`;
+  $('#ap', el).onchange = e => { const v = e.target.value; if (!v || v > today().slice(0, 7)) { e.target.value = F.periode; return toast('Bulan tidak valid', true); } F.periode = v; muat(); };
+  $('#al', el).onchange = e => { F.lokasi = e.target.value; muat(); };
+  $('#aq', el).oninput = e => { F.q = e.target.value; drawT(); };
+  $('#aa', el).onchange = e => { F.all = e.target.checked; drawT(); };
+  $('#as', el).onclick = () => {
+    const it = data.map(r => ({ r, d: hit(r) })).filter(x => x.d);
+    if (!it.length) return toast('Belum ada selisih untuk di-adjust', true);
+    const min = it.find(x => x.r.sistem + x.d < 0);
+    if (min) return toast(`Fisik ${min.r.nama} lebih kecil dari titipannya (${fmt(min.r.titipan)}). Cek lagi hitungannya`, true);
+    const m = modal(`<div class="mh"><div><h2>Simpan Adjustment ${esc(namaBulan(F.periode))}?</h2><span class="mut small">${LN(F.lokasi)} · tercatat tanggal ${akhirBulan(F.periode)}</span></div><button class="btn ghost sm" data-close>Tutup</button></div>
+      ${table([{ k: 'nama', l: 'Barang', w: 1 }, C.num('a', 'Stok Sistem'), { k: 'd', l: 'Adjustment', n: 1, f: warna }, C.tot('b', 'Menjadi')], it.map(x => ({ nama: x.r.nama, a: x.r.sistem, d: x.d, b: x.r.sistem + x.d })))}
+      <label class="f" style="margin-top:14px">Keterangan<input id="ak" value="Adjustment akhir bulan ${esc(namaBulan(F.periode))}"></label>
+      <div class="acts" style="margin-top:14px"><button class="btn ok" id="ok">Simpan</button></div>`);
+    $('#ok', m).onclick = () => busy($('#ok', m), async () => {
+      const r = await api('addAdjustment', { lokasi: F.lokasi, tanggal: akhirBulan(F.periode), keterangan: $('#ak', m).value, items: it.map(x => ({ kode: x.r.kode, sistem: x.r.sistem, fisik: x.r.sistem + x.d })) });
+      closeModal(); toast(`Adjustment tersimpan · ${r.baris} barang`); delete F.val[F.periode + F.lokasi]; await muat();
+    });
+  };
+  await muat();
+  ST.exp = () => exportXLSX(`Adjustment_${F.periode}_${F.lokasi}`, { Adjustment: { cols: [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang' }, { k: 'satuan', l: 'Sat' }, C.num('sistem', 'Stok Sistem'), C.num('titipan', 'Titipan'), C.num('harus', 'Seharusnya'),
+    { k: 'f', l: 'Stok Fisik', x: r => V()[r.kode] ?? '' }, { k: 'd', l: 'Selisih', x: r => hit(r) ?? '' }, C.num('adj', 'Sudah Di-adjust')], rows: rows() } });
 }
 
 /* =================== REKONSILIASI ERP =================== */
