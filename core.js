@@ -16,7 +16,7 @@ var CORE = (function () {
     PEMAKAIAN:   { label: 'Pemakaian / Pengeluaran', dari: true,  ke: false },
     WASTE:       { label: 'Rusak / Expired',         dari: true,  ke: false },
     RETUR:       { label: 'Retur ke Supplier',       dari: true,  ke: false },
-    PENYESUAIAN: { label: 'Penyesuaian Opname',      dari: false, ke: true }
+    PENYESUAIAN: { label: 'Adjustment Stok',      dari: false, ke: true }
   };
 
   var SCHEMA = {
@@ -28,9 +28,12 @@ var CORE = (function () {
                    'selisih', 'keterangan', 'user', 'status', 'disetujui_oleh', 'waktu_setuju'],
     Rekonsiliasi: ['id', 'batch', 'waktu', 'periode', 'tanggal_cutoff', 'lokasi', 'sumber', 'kode', 'nama_barang',
                    'stok_app', 'stok_erp', 'selisih', 'status', 'keterangan', 'user'],
+    // buku titipan customer: barang sudah terjual, jadi TIDAK memengaruhi stok. jenis: TITIP / AMBIL
+    Titipan:      ['id', 'no_titip', 'no_ambil', 'jenis', 'waktu', 'tanggal', 'customer', 'telp', 'ref_nota', 'kode', 'nama_barang', 'satuan',
+                   'qty', 'lokasi', 'keterangan', 'user', 'status', 'void_oleh', 'void_alasan'],
     Log:          ['waktu', 'user', 'aksi', 'detail']
   };
-  var TEXT_COLS = ['id', 'no_trx', 'batch', 'kode', 'username', 'ref_nota', 'salt', 'hash', 'periode'];
+  var TEXT_COLS = ['id', 'no_trx', 'batch', 'kode', 'username', 'ref_nota', 'salt', 'hash', 'periode', 'no_titip', 'no_ambil', 'telp'];
   var STOK_HEADER = ['kode', 'nama', 'kategori', 'satuan'].concat(LOKASI)
     .concat(['total', 'min_stok', 'status', 'nilai', 'update_terakhir']);
   var KAT = ['masuk', 'transfer_masuk', 'transfer_keluar', 'pemakaian', 'waste', 'retur', 'penyesuaian'];
@@ -39,12 +42,13 @@ var CORE = (function () {
   var PERM = {
     logout: ALL, changePassword: ALL, meta: ALL, dashboard: ALL, stok: ALL, listTransaksi: ALL, kartuStok: ALL,
     mutasi: ALL, listBarang: ALL, listOpname: ALL, listRekon: ALL,
+    listTitipan: ALL, addTitipan: ALL, ambilTitipan: ALL, voidTitipan: SUP, importTitipan: SUP,
     addTransaksi: GDG, saveBarang: GDG, submitOpname: GDG,
-    voidTransaksi: SUP, approveOpname: SUP, saveRekon: SUP, listLog: SUP,
+    voidTransaksi: SUP, addAdjustment: SUP, approveOpname: SUP, saveRekon: SUP, listLog: SUP,
     listUsers: ['admin'], saveUser: ['admin']
   };
   var WRITE = ['login', 'logout', 'changePassword', 'addTransaksi', 'saveBarang', 'submitOpname', 'voidTransaksi',
-    'approveOpname', 'saveRekon', 'saveUser'];
+    'approveOpname', 'saveRekon', 'saveUser', 'addTitipan', 'ambilTitipan', 'voidTitipan', 'importTitipan', 'addAdjustment'];
 
   /* ---------------- util ---------------- */
   function S(x) { return x === null || x === undefined ? '' : String(x).trim(); }
@@ -255,6 +259,28 @@ var CORE = (function () {
     refreshStokSheet(db);
     return { no_trx: no, baris: out.length };
   }
+  // Adjustment akhir bulan: stok sistem per tanggal disamakan dengan stok fisik (di luar titipan)
+  function aAddAdjustment(db, q, u) {
+    var lok = S(q.lokasi), tgl = S(q.tanggal), ket = S(q.keterangan); checkLok(lok, 'Lokasi');
+    need(/^\d{4}-\d{2}-\d{2}$/.test(tgl) && tgl <= today(), 'Tanggal adjustment tidak valid');
+    need(ket, 'Keterangan adjustment wajib diisi');
+    var map = barangMap(db), m = stokMap(activeTx(db), tgl), no = 'ADJ-' + stamp(), w = now(), out = [], ada = {};
+    (q.items || []).forEach(function (i) {
+      var b = map[S(i.kode)]; need(b && isStok(b), 'Barang ' + i.kode + ' tidak ada');
+      need(!ada[b.kode], b.nama + ' diisi dua kali'); ada[b.kode] = 1;
+      var sis = r3((m[b.kode] || {})[lok] || 0), f = r3(num(i.fisik));
+      need(Math.abs(sis - num(i.sistem)) < 1e-9, 'Stok ' + b.nama + ' sudah berubah. Muat ulang halaman lalu cek lagi');
+      need(S(i.fisik) !== '' && f >= 0, 'Stok fisik ' + b.nama + ' tidak valid');
+      var qty = r3(f - sis); if (qty === 0) return;
+      out.push({ id: no + '-' + (out.length + 1), no_trx: no, waktu: w, tanggal: tgl, jenis: 'PENYESUAIAN', kode: b.kode, nama_barang: b.nama, satuan: b.satuan,
+        qty: qty, dari: '', ke: lok, harga: '', ref_nota: '', supplier: '', keterangan: ket, user: u.username, status: 'POSTED', void_oleh: '', void_alasan: '' });
+    });
+    need(out.length, 'Tidak ada selisih yang perlu di-adjust');
+    db.append('Transaksi', out);
+    log(db, u.username, 'ADJUSTMENT_STOK', no + ' ' + lok + ' per ' + tgl + ' (' + out.length + ' item)');
+    refreshStokSheet(db);
+    return { no_trx: no, baris: out.length };
+  }
   function aVoidTransaksi(db, q, u) {
     need(S(q.alasan), 'Alasan pembatalan wajib diisi');
     var n = db.update('Transaksi', function (r) { return S(r.no_trx) === S(q.no_trx) && S(r.status) !== 'VOID'; },
@@ -275,6 +301,140 @@ var CORE = (function () {
     }).sort(byTime).reverse().map(clean);
   }
   function clean(o) { var c = {}; Object.keys(o).forEach(function (k) { if (k !== '_row') c[k] = o[k]; }); return c; }
+
+  /* ---------------- titipan customer ---------------- */
+  // nota titipan hangus 7 bulan setelah tanggal titip (aturan file Excel Titipan MC)
+  var TITIP_BULAN = 7;
+  function titipExp(tgl) {
+    var p = S(tgl).split('-'), y = +p[0], m = +p[1] - 1 + TITIP_BULAN, d = +p[2];
+    return fmtDate(new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate())));
+  }
+  function normNota(x) { var s = S(x).replace(/'/g, '').toUpperCase(); return /^\d+$/.test(s) ? s.replace(/^0+(?=\d)/, '') : s; }
+  function titipGroups(db) {
+    var g = {}, list = [];
+    var all = rows(db, 'Titipan').map(clean);
+    all.forEach(function (r) {
+      if (S(r.jenis) !== 'TITIP') return;
+      var k = S(r.no_titip), o = g[k];
+      if (!o) {
+        o = g[k] = { no_titip: k, waktu: S(r.waktu), tanggal: S(r.tanggal), customer: S(r.customer), telp: S(r.telp), ref_nota: S(r.ref_nota),
+          lokasi: S(r.lokasi), keterangan: S(r.keterangan), user: S(r.user), batal: S(r.status) === 'VOID', void_oleh: S(r.void_oleh), void_alasan: S(r.void_alasan), items: [], ambil: [] };
+        list.push(o);
+      }
+      o.items.push({ kode: S(r.kode), nama_barang: S(r.nama_barang), satuan: S(r.satuan), qty: num(r.qty), diambil: 0, sisa: num(r.qty) });
+    });
+    all.forEach(function (r) {
+      var o = g[S(r.no_titip)];
+      if (S(r.jenis) !== 'AMBIL' || !o) return;
+      o.ambil.push({ no_ambil: S(r.no_ambil), waktu: S(r.waktu), tanggal: S(r.tanggal), kode: S(r.kode), nama_barang: S(r.nama_barang), satuan: S(r.satuan), qty: num(r.qty),
+        keterangan: S(r.keterangan), user: S(r.user), status: S(r.status), void_alasan: S(r.void_alasan) });
+      if (S(r.status) === 'VOID') return;
+      o.items.forEach(function (i) { if (i.kode === S(r.kode)) { i.diambil = r3(i.diambil + num(r.qty)); i.sisa = r3(i.qty - i.diambil); } });
+    });
+    list.forEach(function (o) {
+      var sisa = o.items.some(function (i) { return i.sisa > 0; }), ada = o.items.some(function (i) { return i.diambil > 0; });
+      o.expired = titipExp(o.tanggal);
+      o.status = o.batal ? 'BATAL' : !sisa ? 'SELESAI' : o.expired <= today() ? 'EXPIRED' : ada ? 'SEBAGIAN' : 'DITITIP';
+    });
+    return list.reverse();
+  }
+  function titipAktif(o) { return o.status === 'DITITIP' || o.status === 'SEBAGIAN'; }
+  function aAddTitipan(db, q, u) {
+    var cust = S(q.customer), nota = normNota(q.ref_nota), lok = S(q.lokasi), tgl = S(q.tanggal) || today();
+    need(nota, 'No. nota penjualan wajib diisi');
+    checkLok(lok, 'Lokasi simpan');
+    need(/^\d{4}-\d{2}-\d{2}$/.test(tgl), 'Format tanggal salah');
+    need(tgl <= today(), 'Tanggal tidak boleh di masa depan');
+    var map = barangMap(db), jml = {}, urut = [];
+    (q.items || []).forEach(function (i) {
+      var k = S(i.kode); if (!k) return;
+      need(map[k], 'Barang ' + k + ' tidak ada di master');
+      need(num(i.qty) > 0, 'Qty ' + map[k].nama + ' harus lebih dari 0');
+      if (!jml.hasOwnProperty(k)) { jml[k] = 0; urut.push(k); }
+      jml[k] += num(i.qty);
+    });
+    need(urut.length, 'Minimal 1 barang');
+    need(!titipGroups(db).some(function (o) { return !o.batal && normNota(o.ref_nota) === nota; }),
+      'Nota ' + nota + ' sudah pernah diinput. No. nota yang sama tidak boleh dipakai 2 kali');
+    var no = 'TTP-' + stamp(), w = now();
+    db.append('Titipan', urut.map(function (k, n) {
+      return { id: no + '-' + (n + 1), no_titip: no, no_ambil: '', jenis: 'TITIP', waktu: w, tanggal: tgl, customer: cust, telp: S(q.telp), ref_nota: nota,
+        kode: k, nama_barang: map[k].nama, satuan: map[k].satuan, qty: r3(jml[k]), lokasi: lok, keterangan: S(q.keterangan), user: u.username, status: 'POSTED', void_oleh: '', void_alasan: '' };
+    }));
+    log(db, u.username, 'TITIPAN_MASUK', no + ' nota ' + nota + ' (' + urut.length + ' item)');
+    return { no_titip: no };
+  }
+  function aAmbilTitipan(db, q, u) {
+    var o = titipGroups(db).filter(function (x) { return x.no_titip === S(q.no_titip); })[0];
+    need(o, 'Titipan tidak ditemukan');
+    need(titipAktif(o), 'Titipan ini sudah ' + (o.batal ? 'dibatalkan' : o.status === 'EXPIRED' ? 'expired sejak ' + o.expired : 'habis diambil'));
+    var tgl = S(q.tanggal) || today();
+    need(/^\d{4}-\d{2}-\d{2}$/.test(tgl) && tgl >= o.tanggal && tgl <= today(), 'Tanggal ambil harus di antara tanggal titip dan hari ini');
+    need(q.nota_ok === true, 'Nota dari customer harus dicek dulu');
+    var jml = {};
+    (q.items || []).forEach(function (i) { if (S(i.qty) !== '' && num(i.qty) !== 0) { need(num(i.qty) > 0, 'Qty tidak boleh negatif'); jml[S(i.kode)] = (jml[S(i.kode)] || 0) + num(i.qty); } });
+    var ks = Object.keys(jml); need(ks.length, 'Isi qty yang diambil');
+    var no = 'AMB-' + stamp(), w = now();
+    var out = ks.map(function (k, n) {
+      var b = o.items.filter(function (i) { return i.kode === k; })[0];
+      need(b, 'Barang ' + k + ' tidak ada di titipan ini');
+      need(jml[k] <= b.sisa + 1e-9, 'Sisa titipan ' + b.nama_barang + ' hanya ' + b.sisa + ' ' + b.satuan);
+      return { id: no + '-' + (n + 1), no_titip: o.no_titip, no_ambil: no, jenis: 'AMBIL', waktu: w, tanggal: tgl, customer: o.customer, telp: o.telp, ref_nota: o.ref_nota,
+        kode: k, nama_barang: b.nama_barang, satuan: b.satuan, qty: r3(jml[k]), lokasi: o.lokasi, keterangan: S(q.keterangan), user: u.username, status: 'POSTED', void_oleh: '', void_alasan: '' };
+    });
+    db.append('Titipan', out);
+    log(db, u.username, 'TITIPAN_DIAMBIL', no + ' nota ' + o.ref_nota + ' (' + out.length + ' item)');
+    return { no_ambil: no };
+  }
+  // Import buku titipan Excel. rows: {tanggal, ref_nota, nama, qty, tgl_ambil}. Nota+tanggal yang sudah ada dilewati, jadi aman diulang
+  function aImportTitipan(db, q, u) {
+    var lok = S(q.lokasi); checkLok(lok, 'Lokasi simpan');
+    var nama = {}, ada = {}, g = {}, urut = [], out = [], w = now(), lewat = 0;
+    barangList(db).forEach(function (b) { nama[S(b.nama).toLowerCase()] = b; });
+    titipGroups(db).forEach(function (o) { if (!o.batal) ada[normNota(o.ref_nota) + '|' + o.tanggal] = 1; });
+    var ok = function (t) { return /^\d{4}-\d{2}-\d{2}$/.test(t); };
+    (q.rows || []).forEach(function (r, i) {
+      var b = nama[S(r.nama).toLowerCase()], nota = normNota(r.ref_nota), t = S(r.tanggal), a = S(r.tgl_ambil), ke = 'Baris ' + (i + 1) + ': ';
+      need(nota, ke + 'no. nota kosong'); need(ok(t), ke + 'tanggal titip salah'); need(b, ke + 'barang "' + S(r.nama) + '" tidak ada di master');
+      need(num(r.qty) > 0, ke + 'qty salah'); need(!a || (ok(a) && a >= t), ke + 'tanggal ambil salah');
+      var k = nota + '|' + t;
+      if (!g[k]) { g[k] = { nota: nota, tgl: t, brg: {}, ks: [], amb: {} }; urut.push(k); }
+      var o = g[k]; if (!o.brg[b.kode]) { o.brg[b.kode] = { b: b, qty: 0 }; o.ks.push(b.kode); }
+      o.brg[b.kode].qty += num(r.qty);
+      if (a) { o.amb[a] = o.amb[a] || {}; o.amb[a][b.kode] = (o.amb[a][b.kode] || 0) + num(r.qty); }
+    });
+    var n = 0;
+    urut.forEach(function (k) {
+      if (ada[k]) { lewat++; return; }
+      var o = g[k], no = 'TTP-' + o.tgl.replace(/-/g, '') + '-' + o.nota; n++;
+      var mk = function (id, amb, jenis, t, kode, qty) {
+        var b = o.brg[kode].b;
+        return { id: id, no_titip: no, no_ambil: amb, jenis: jenis, waktu: t, tanggal: t, customer: '', telp: '', ref_nota: o.nota, kode: kode, nama_barang: b.nama, satuan: b.satuan,
+          qty: r3(qty), lokasi: lok, keterangan: 'Import Excel ' + w.slice(0, 10), user: u.username, status: 'POSTED', void_oleh: '', void_alasan: '' };
+      };
+      o.ks.forEach(function (c, i) { out.push(mk(no + '-' + (i + 1), '', 'TITIP', o.tgl, c, o.brg[c].qty)); });
+      Object.keys(o.amb).forEach(function (t) {
+        var a = 'AMB-' + t.replace(/-/g, '') + '-' + o.nota;
+        Object.keys(o.amb[t]).forEach(function (c, i) { out.push(mk(a + '-' + (i + 1), a, 'AMBIL', t, c, o.amb[t][c])); });
+      });
+    });
+    if (out.length) db.append('Titipan', out);
+    log(db, u.username, 'IMPORT_TITIPAN', n + ' nota baru, ' + lewat + ' dilewati');
+    return { baru: n, lewat: lewat };
+  }
+  // no_ambil diisi = batalkan satu pengambilan; kosong = batalkan titipannya
+  function aVoidTitipan(db, q, u) {
+    need(S(q.alasan), 'Alasan pembatalan wajib diisi');
+    var o = titipGroups(db).filter(function (x) { return x.no_titip === S(q.no_titip); })[0], amb = S(q.no_ambil);
+    need(o && !o.batal, 'Titipan tidak ditemukan / sudah dibatalkan');
+    need(amb || !o.items.some(function (i) { return i.diambil > 0; }), 'Sudah ada yang diambil. Batalkan dulu pengambilannya');
+    var n = db.update('Titipan', function (r) {
+      return S(r.no_titip) === o.no_titip && S(r.status) !== 'VOID' && (amb ? S(r.no_ambil) === amb : S(r.jenis) === 'TITIP');
+    }, { status: 'VOID', void_oleh: u.username, void_alasan: S(q.alasan) });
+    need(n, 'Data tidak ditemukan / sudah dibatalkan');
+    log(db, u.username, 'VOID_TITIPAN', (amb || o.no_titip) + ': ' + q.alasan);
+    return { dibatalkan: n };
+  }
 
   /* ---------------- laporan ---------------- */
   function aKartuStok(db, q) {
@@ -332,7 +492,8 @@ var CORE = (function () {
     });
     var nilaiKeluarHariIni = 0;
     tx.forEach(function (t) { if (S(t.tanggal) === t0 && (t.jenis === 'PEMAKAIAN' || t.jenis === 'WASTE')) nilaiKeluarHariIni += num(t.qty) * (hm[S(t.kode)] || 0); });
-    var opn = {};
+    var opn = {}, titip = 0;
+    try { titip = titipGroups(db).filter(titipAktif).length; } catch (e) { titip = 0; } // sheet Titipan belum dibuat
     rows(db, 'Opname').forEach(function (r) { if (S(r.status) === 'MENUNGGU') opn[r.batch] = 1; });
     return {
       total_sku: st.filter(function (s) { return s.aktif !== 'TIDAK'; }).length,
@@ -340,7 +501,7 @@ var CORE = (function () {
       nilai_total: lokasi.reduce(function (a, l) { return a + l.nilai; }, 0),
       transaksi_hari_ini: Object.keys(seen).length, per_jenis: perJenis, lokasi: lokasi,
       nilai_keluar_hari_ini: Math.round(nilaiKeluarHariIni),
-      opname_menunggu: Object.keys(opn).length,
+      opname_menunggu: Object.keys(opn).length, titipan_aktif: titip,
       terbaru: rows(db, 'Transaksi').sort(byTime).reverse().slice(0, 12).map(clean)
     };
   }
@@ -448,11 +609,12 @@ var CORE = (function () {
     meta: function (db, q, u) { return { user: u, lokasi: LOKASI, lokasi_nama: LOKASI_NAMA, jenis: JENIS, barang: barangList(db).map(clean), today: today() }; },
     dashboard: aDashboard,
     stok: function (db) { return stokRows(db); },
-    listTransaksi: aListTransaksi, addTransaksi: aAddTransaksi, voidTransaksi: aVoidTransaksi,
+    listTransaksi: aListTransaksi, addTransaksi: aAddTransaksi, voidTransaksi: aVoidTransaksi, addAdjustment: aAddAdjustment,
     kartuStok: aKartuStok, mutasi: aMutasi,
     listBarang: function (db) { return barangList(db).map(clean); }, saveBarang: aSaveBarang,
     submitOpname: aSubmitOpname, listOpname: aListOpname, approveOpname: aApproveOpname,
     saveRekon: aSaveRekon, listRekon: aListRekon,
+    listTitipan: titipGroups, addTitipan: aAddTitipan, ambilTitipan: aAmbilTitipan, voidTitipan: aVoidTitipan, importTitipan: aImportTitipan,
     listUsers: aListUsers, saveUser: aSaveUser,
     listLog: function (db, q) {
       var from = S(q.from) || '0000', to = (S(q.to) || '9999') + ' 99';
