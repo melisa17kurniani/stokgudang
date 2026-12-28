@@ -289,6 +289,62 @@ async function busy(btn, fn) {
   try { return await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; btn.innerHTML = t; }
 }
 
+/* =================== kategori & sub kategori =================== */
+const KU = ['Alkohol', 'Minuman', 'Sunway', 'Barang Gudang', 'Rokok', 'Lainnya'];
+// Kategori yang disimpan sebagai "Alkohol / Beer Heineken" dipakai apa adanya; kategori lama dari Buka Nota dikelompokkan otomatis
+const judul = t => t.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+function klas(b) {
+  const k = String(b.kategori || '').trim(), n = String(b.nama || ''), i = k.indexOf(' / ');
+  if (i > 0 && KU.includes(k.slice(0, i))) return [k.slice(0, i), k.slice(i + 3).trim() || 'Lain-lain'];
+  if (KU.includes(k)) return [k, 'Lain-lain'];
+  const K = k.toUpperCase(), ada = r => r.test(n);
+  if (ada(/^sunway/i)) return ['Sunway', ada(/sari buah/i) ? 'Sari Buah' : 'Juice'];
+  if (K.startsWith('BEER ')) return ['Alkohol', judul(k)];
+  if (ada(/^smirnoff/i)) return ['Alkohol', 'Beer Smirnoff Ice'];
+  if (K === 'WINE') return ['Alkohol', 'Wine & Spirit'];
+  if (K === 'ROKOK') return ['Rokok', ada(/^mancis/i) ? 'Mancis' : 'Rokok'];
+  if (K === 'BOTTLE' || K === 'SOFT DRINK BOTTLE') return ['Minuman', 'Minuman Botol'];
+  if (K === 'SOFT DRINK CAN') return ['Minuman', 'Minuman Kaleng'];
+  if (K === 'JUICE') return ['Minuman', 'Juice'];
+  if (K === 'DRINK') return ['Minuman', ada(/^kelapa/i) ? 'Kelapa' : ada(/galon/i) ? 'Air Galon' : ada(/^benecol/i) ? 'Minuman Botol' : 'Racikan Bar'];
+  if (K === 'MINUMAN') return ['Minuman', ada(/^(buah|wortel)/i) ? 'Buah' : ada(/air soda/i) ? 'Minuman Kaleng' : 'Bahan Minuman'];
+  if (K === 'EXTRA') {
+    if (ada(/soju/i)) return ['Alkohol', 'Soju'];
+    if (ada(/walls/i)) return ['Lainnya', 'Es Krim'];
+    if (ada(/^es cristal/i)) return ['Barang Gudang', 'Es Batu'];
+    if (ada(/^(roti|cake)/i)) return ['Barang Gudang', 'Roti & Selai'];
+    if (ada(/^telur/i)) return ['Barang Gudang', 'Bahan Dapur'];
+    if (ada(/beer|brewing|cider|cloud seven/i)) return ['Alkohol', 'Beer & Cider Lain'];
+    return ['Alkohol', 'Wine & Spirit'];
+  }
+  if (K === 'ROTI') return ['Barang Gudang', 'Roti & Selai'];
+  if (K === 'TELUR' || K === 'MINYAK GORENG') return ['Barang Gudang', 'Bahan Dapur'];
+  if (K === 'GAS' || K === 'ES BATU' || K === 'TRANSPORTASI') return ['Barang Gudang', judul(k)];
+  if (K === 'BARANG GUDANG') return ['Barang Gudang', ada(/^tissue/i) ? 'Tisu' : ada(/^(kantong|gelas|pipet|sendok|victory|karet|tusuk)/i) ? 'Plastik & Kemasan'
+    : ada(/^(gula|garam)/i) ? 'Bahan Dapur' : ada(/dishwash|cleaner|handsoap|soklin|pembersih|baygon|pengharum/i) ? 'Sabun & Kebersihan' : 'Lain-lain'];
+  if (K === 'UMUM' && ada(/tea/i)) return ['Minuman', 'Bahan Minuman'];
+  return ['Lainnya', k ? judul(k) : 'Lain-lain'];
+}
+const tandai = a => { a.forEach(b => { [b.ku, b.ks] = klas(b); }); return a; };
+const cocokKat = (F, b) => (!F.ku || b.ku === F.ku) && (!F.ks || b.ks === F.ks);
+const COLK = [{ k: 'ku', l: 'Kategori' }, { k: 'ks', l: 'Sub Kategori' }];
+const selKat = () => '<label class="f">Kategori<select data-ku></select></label><label class="f">Sub Kategori<select data-ks></select></label>';
+// isi pilihan mengikuti barang yang ada; Sub Kategori mengikuti Kategori yang dipilih
+function pasangKat(el, F, list, ubah) {
+  const u = $('[data-ku]', el), k = $('[data-ks]', el);
+  const opsi = (a, f, sel) => { const n = {}; a.forEach(b => n[b[f]] = (n[b[f]] || 0) + 1); const ks = f === 'ku' ? KU.filter(x => n[x]) : Object.keys(n).sort(); return ks.map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x)} (${n[x]})</option>`).join(''); };
+  const isi = () => {
+    const a = list();
+    if (!a.some(b => b.ku === F.ku)) F.ku = '';
+    const c = a.filter(b => !F.ku || b.ku === F.ku);
+    if (!c.some(b => b.ks === F.ks)) F.ks = '';
+    u.innerHTML = '<option value="">Semua</option>' + opsi(a, 'ku', F.ku); k.innerHTML = '<option value="">Semua</option>' + opsi(c, 'ks', F.ks);
+  };
+  u.onchange = () => { F.ku = u.value; F.ks = ''; isi(); ubah(); };
+  k.onchange = () => { F.ks = k.value; ubah(); };
+  isi(); return isi;
+}
+
 /* =================== konfigurasi & API =================== */
 const CFG = {
   get url() { return localStorage.getItem('sa_url') || ''; },
@@ -454,7 +510,7 @@ async function go(p) {
   try { await n.fn(el); setExport(ST.exp); } catch (e) { el.innerHTML = `<div class="card glass empty">⚠️ ${esc(e.message)}</div>`; }
   window.scrollTo(0, 0);
 }
-async function loadMeta() { ST.meta = await api('meta'); fillDatalist(); }
+async function loadMeta() { ST.meta = await api('meta'); tandai(ST.meta.barang || []); fillDatalist(); }
 
 /* =================== login =================== */
 function renderLogin() {
@@ -662,8 +718,8 @@ async function pgStok(el) {
   let data = [];
   const cols = () => [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 },
     ...(F.lok === 'ALL' ? [C.tot('total', 'Total'), { k: 'satuan', l: 'Sat' }, ...CORE.LOKASI.map(l => C.num(l, LN(l)))] : [C.tot(F.lok, LN(F.lok)), { k: 'satuan', l: 'Sat' }]),
-    C.num('min_stok', 'Min'), { k: 'status', l: 'Status', f: statusBadge }, { k: 'kategori', l: 'Kategori' }];
-  const base = () => data.filter(s => (!F.kat || s.kategori === F.kat) &&
+    C.num('min_stok', 'Min'), { k: 'status', l: 'Status', f: statusBadge }, ...COLK];
+  const base = () => data.filter(s => cocokKat(F, s) &&
     (!F.q || (s.kode + ' ' + s.nama).toLowerCase().includes(F.q.toLowerCase())) && (F.lok === 'ALL' || s[F.lok] !== 0 || F.st));
   const rows = () => base().filter(s => !F.st || s.status === F.st);
   const drawT = () => {
@@ -676,17 +732,16 @@ async function pgStok(el) {
     $$('[data-st]', el).forEach(c => c.onclick = () => { F.st = c.dataset.st; $('#ss', el).value = F.st; drawT(); });
     $('#upd', el).textContent = 'diperbarui ' + new Date().toLocaleTimeString('id-ID');
   };
-  const load = async () => { data = await api('stok'); drawT(); };
-  const kats = [...new Set(stokBarang().map(b => b.kategori))].sort();
+  const load = async () => { data = tandai(await api('stok')); drawT(); };
   el.innerHTML = head('Stok Realtime', `<span class="live">Live</span> <span class="mut small" id="upd"></span>`) + `
     <div class="card glass"><div class="fr">
       <label class="f">Lokasi<select id="sl">${lokOpts(F.lok, 1)}</select></label>
-      <label class="f">Kategori<select id="sk"><option value="">Semua</option>${kats.map(k => `<option ${k === F.kat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+      ${selKat()}
       <label class="f">Status<select id="ss"><option value="">Semua</option>${['Aman', 'Menipis', 'Habis'].map(k => `<option ${k === F.st ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <label class="f">Cari<input id="sq" value="${esc(F.q)}" placeholder="Kode / nama barang"></label></div></div>
     <div class="card glass" id="tb"><div class="spin"></div></div>`;
   $('#sl', el).onchange = e => { F.lok = e.target.value; drawT(); };
-  $('#sk', el).onchange = e => { F.kat = e.target.value; drawT(); };
+  pasangKat(el, F, stokBarang, drawT);
   $('#ss', el).onchange = e => { F.st = e.target.value; drawT(); };
   $('#sq', el).oninput = e => { F.q = e.target.value; drawT(); };
   await load();
@@ -988,12 +1043,11 @@ async function pgOpname(el) {
     C.num('item_selisih', 'Item Selisih'),
     { k: 'status', l: 'Status', f: statusBadge }, { k: 'disetujui_oleh', l: 'Diproses Oleh' }, { k: 'batch', l: '', f: v => `<button class="btn ghost sm" data-b="${esc(v)}">Detail</button>` }];
   const drawForm = () => {
-    const kats = [...new Set(stokBarang().map(b => b.kategori))].sort();
     return `<div class="card glass"><div class="mh"><h2>Input Hitung Fisik</h2><span class="mut small">Isi hanya barang yang dihitung. Selisih dibuat jadi penyesuaian setelah disetujui supervisor.</span></div>
       <div class="fr" style="margin-bottom:12px">
         <label class="f">Tanggal<input type="date" id="ot" value="${F.tanggal}" max="${today()}"></label>
         <label class="f">Lokasi<select id="ol">${lokOpts(F.lokasi)}</select></label>
-        <label class="f">Kategori<select id="ok"><option value="">Semua</option>${kats.map(k => `<option ${k === F.kat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+        ${selKat()}
         <label class="f">Cari<input id="oq" value="${esc(F.q)}" placeholder="Kode / nama"></label>
         <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-bottom:10px"><input type="checkbox" id="os" ${F.show ? 'checked' : ''}> Tampilkan stok sistem</label>
       </div><div id="olist"></div>
@@ -1001,9 +1055,9 @@ async function pgOpname(el) {
   };
   const drawList = () => {
     const sm = {}; stok.forEach(s => sm[s.kode] = s);
-    const its = stokBarang().filter(b => (!F.kat || b.kategori === F.kat) && (!F.q || (b.kode + ' ' + b.nama).toLowerCase().includes(F.q.toLowerCase())));
+    const its = stokBarang().filter(b => cocokKat(F, b) && (!F.q || (b.kode + ' ' + b.nama).toLowerCase().includes(F.q.toLowerCase())));
     const v = F.val[F.lokasi] || (F.val[F.lokasi] = {});
-    $('#olist', el).innerHTML = table([{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'kategori', l: 'Kategori' }, { k: 'satuan', l: 'Sat' },
+    $('#olist', el).innerHTML = table([{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'ks', l: 'Sub Kategori' }, { k: 'satuan', l: 'Sat' },
       ...(F.show ? [{ k: 'kode', l: 'Stok Sistem', n: 1, f: k => fmt((sm[k] || {})[F.lokasi] || 0) }] : []),
       ...(tit[F.lokasi] ? [{ k: 'kode', l: 'Titipan (jangan dihitung)', n: 1, f: k => tit[F.lokasi][k] ? `<b style="color:var(--warn)">${fmt(tit[F.lokasi][k])}</b>` : '' }] : []),
       { k: 'kode', l: 'Stok Fisik', f: k => `<input type="number" inputmode="decimal" min="0" step="any" data-k="${esc(k)}" value="${esc(v[k]?.fisik ?? '')}" style="width:110px;padding:7px 10px">` },
@@ -1023,7 +1077,7 @@ async function pgOpname(el) {
   if (gdg) {
     $('#ot', el).onchange = e => F.tanggal = e.target.value;
     $('#ol', el).onchange = e => { F.lokasi = e.target.value; drawList(); };
-    $('#ok', el).onchange = e => { F.kat = e.target.value; drawList(); };
+    pasangKat(el, F, stokBarang, drawList);
     $('#oq', el).oninput = e => { F.q = e.target.value; drawList(); };
     $('#os', el).onchange = e => { F.show = e.target.checked; drawList(); };
     $('#osub', el).onclick = () => busy($('#osub', el), async () => {
@@ -1075,9 +1129,9 @@ async function pgAdjust(el) {
       o.items.forEach(i => t[i.kode] = (t[i.kode] || 0) + i.qty);
       o.ambil.forEach(a => { if (a.status !== 'VOID' && a.tanggal <= tgl) t[a.kode] -= a.qty; });
     });
-    data = mt.map(r => ({ kode: r.kode, nama: r.nama, satuan: r.satuan, sistem: r.akhir, adj: r.penyesuaian, titipan: t[r.kode] || 0, harus: Math.round((r.akhir + (t[r.kode] || 0)) * 1000) / 1000 }));
+    data = tandai(mt).map(r => ({ kode: r.kode, nama: r.nama, ku: r.ku, ks: r.ks, satuan: r.satuan, sistem: r.akhir, adj: r.penyesuaian, titipan: t[r.kode] || 0, harus: Math.round((r.akhir + (t[r.kode] || 0)) * 1000) / 1000 }));
   };
-  const rows = () => data.filter(r => (F.all || F.q || r.harus || r.adj || V()[r.kode]) && (!F.q || (r.kode + ' ' + r.nama).toLowerCase().includes(F.q.toLowerCase())));
+  const rows = () => data.filter(r => cocokKat(F, r) && (F.all || F.q || r.harus || r.adj || V()[r.kode]) && (!F.q || (r.kode + ' ' + r.nama).toLowerCase().includes(F.q.toLowerCase())));
   const warna = v => v === null ? '' : `<b class="${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}">${v > 0 ? '+' : ''}${fmt(v)}</b>`;
   const ringkas = () => {
     const d = data.map(hit), s = d.filter(x => x);
@@ -1101,6 +1155,7 @@ async function pgAdjust(el) {
     <div class="card glass"><div class="fr">
       <label class="f">Bulan<input type="month" id="ap" max="${today().slice(0, 7)}" value="${F.periode}"></label>
       <label class="f">Lokasi<select id="al">${lokOpts(F.lokasi)}</select></label>
+      ${selKat()}
       <label class="f">Cari<input id="aq" value="${esc(F.q)}" placeholder="Kode / nama barang"></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-bottom:10px"><input type="checkbox" id="aa" ${F.all ? 'checked' : ''}> Tampilkan stok kosong</label></div>
       <p class="mut small" style="margin-top:12px">Isi Stok Fisik dengan semua barang yang ada di lokasi, <b>termasuk titipan customer</b>. Barang yang tidak diisi tidak berubah.</p></div>
@@ -1133,6 +1188,7 @@ async function pgAdjust(el) {
   };
   $('#ap', el).onchange = e => { const v = e.target.value; if (!v || v > today().slice(0, 7)) { e.target.value = F.periode; return toast('Bulan tidak valid', true); } F.periode = v; muat(); };
   $('#al', el).onchange = e => { F.lokasi = e.target.value; muat(); };
+  pasangKat(el, F, stokBarang, drawT);
   $('#aq', el).oninput = e => { F.q = e.target.value; drawT(); };
   $('#aa', el).onchange = e => { F.all = e.target.checked; drawT(); };
   $('#as', el).onclick = () => {
@@ -1151,7 +1207,7 @@ async function pgAdjust(el) {
   };
   await muat();
   ST.exp = () => exportXLSX(`Adjustment_${F.periode}_${F.lokasi}`, { Adjustment: { cols: [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang' }, { k: 'satuan', l: 'Sat' }, C.num('sistem', 'Stok Sistem'), C.num('titipan', 'Titipan'), C.num('harus', 'Seharusnya'),
-    { k: 'f', l: 'Stok Fisik', x: r => V()[r.kode] ?? '' }, { k: 'd', l: 'Selisih', x: r => hit(r) ?? '' }, C.num('adj', 'Sudah Di-adjust')], rows: rows() } });
+    { k: 'f', l: 'Stok Fisik', x: r => V()[r.kode] ?? '' }, { k: 'd', l: 'Selisih', x: r => hit(r) ?? '' }, C.num('adj', 'Sudah Di-adjust'), ...COLK], rows: rows() } });
 }
 
 /* =================== REKONSILIASI ERP =================== */
@@ -1267,37 +1323,43 @@ async function pgRekon(el) {
 async function pgBarang(el) {
   const F = ST.fBr || (ST.fBr = { tipe: 'STOK', kat: '', q: '' });
   const edit = can(GDG);
-  let data = await api('listBarang');
-  const cols = [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'merek', l: 'Merek' }, { k: 'kategori', l: 'Kategori' }, { k: 'stasiun', l: 'Printer/Stasiun' },
+  let data = tandai(await api('listBarang'));
+  const cols = [{ k: 'kode', l: 'Kode' }, { k: 'nama', l: 'Nama Barang', w: 1 }, { k: 'merek', l: 'Merek' }, ...COLK, { k: 'stasiun', l: 'Printer/Stasiun' },
     { k: 'satuan', l: 'Satuan' }, { k: 'tipe', l: 'Tipe', f: v => `<span class="bd ${v === 'STOK' ? 'vio' : 'mut'}">${esc(v)}</span>` }, C.num('min_stok', 'Min Stok'),
     { k: 'supplier', l: 'Supplier' }, { k: 'aktif', l: 'Aktif', f: statusBadge },
     ...(edit ? [{ k: 'kode', l: '', f: k => `<button class="btn ghost sm" data-e="${esc(k)}">Edit</button>` }] : [])];
   const xcols = cols.filter(c => c.l).map(c => ({ k: c.k, l: c.l }));
-  const rows = () => data.filter(b => (!F.tipe || (b.tipe || 'STOK') === F.tipe) && (!F.kat || b.kategori === F.kat) && (!F.q || (b.kode + ' ' + b.nama + ' ' + b.merek).toLowerCase().includes(F.q.toLowerCase())));
+  const rows = () => data.filter(b => (!F.tipe || (b.tipe || 'STOK') === F.tipe) && cocokKat(F, b) && (!F.q || (b.kode + ' ' + b.nama + ' ' + b.merek).toLowerCase().includes(F.q.toLowerCase())));
   const drawT = () => { $('#tb', el).innerHTML = `<div class="mut small" style="margin-bottom:10px">${fmt(rows().length)} barang</div>` + table(cols, rows(), { limit: 600 }); $$('[data-e]', el).forEach(b => b.onclick = () => form(data.find(x => x.kode === b.dataset.e))); };
-  const kats = [...new Set(data.map(b => b.kategori))].sort();
   el.innerHTML = head('Master Barang', 'Tipe STOK dilacak stoknya · MENU = racikan bar (DRINK/JUICE/SARAPAN) · JASA = non-barang',
     edit ? `<button class="btn ghost" id="imp">${ic('up', 16)} Import Excel</button><button class="btn" id="add">${ic('plus', 16)} Tambah</button>` : '') + `
     <div class="card glass"><div class="fr">
       <label class="f">Tipe<select id="bt"><option value="">Semua</option>${['STOK', 'MENU', 'JASA'].map(t => `<option ${t === F.tipe ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label class="f">Kategori<select id="bk"><option value="">Semua</option>${kats.map(k => `<option ${k === F.kat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+      ${selKat()}
       <label class="f">Cari<input id="bq" value="${esc(F.q)}" placeholder="Kode / nama / merek"></label></div></div>
     <div class="card glass" id="tb"></div><input type="file" id="bf" accept=".xlsx,.xls,.csv" hidden>`;
-  $('#bt', el).onchange = e => { F.tipe = e.target.value; drawT(); };
-  $('#bk', el).onchange = e => { F.kat = e.target.value; drawT(); };
+  const isiKat = pasangKat(el, F, () => data.filter(b => !F.tipe || (b.tipe || 'STOK') === F.tipe), () => drawT());
+  $('#bt', el).onchange = e => { F.tipe = e.target.value; isiKat(); drawT(); };
   $('#bq', el).oninput = e => { F.q = e.target.value; drawT(); };
-  const reload = async () => { data = await api('listBarang'); await loadMeta(); drawT(); };
+  const reload = async () => { data = tandai(await api('listBarang')); await loadMeta(); isiKat(); drawT(); };
   const form = b => {
     b = b || { tipe: 'STOK', satuan: 'PCS', aktif: 'YA' };
     const fl = (k, l, t = 'text') => `<label class="f">${l}<input id="b_${k}" type="${t}" value="${esc(b[k] ?? '')}" ${k === 'kode' && b.kode ? 'readonly' : ''}></label>`;
     const m = modal(`<div class="mh"><h2>${b.kode ? 'Edit ' + esc(b.kode) : 'Tambah Barang'}</h2><button class="btn ghost sm" data-close>Tutup</button></div>
-      <div class="fr">${fl('kode', 'Kode')}${fl('nama', 'Nama Barang')}${fl('merek', 'Merek')}${fl('kategori', 'Kategori')}${fl('stasiun', 'Printer/Stasiun')}${fl('satuan', 'Satuan')}
+      <div class="fr">${fl('kode', 'Kode')}${fl('nama', 'Nama Barang')}${fl('merek', 'Merek')}
+      <label class="f">Kategori<select id="b_ku">${KU.map(k => `<option ${k === b.ku ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label class="f">Sub Kategori<input id="b_ks" list="dlSub" value="${esc(b.ks || '')}" placeholder="mis. Beer Heineken"></label><datalist id="dlSub"></datalist>
+      ${fl('stasiun', 'Printer/Stasiun')}${fl('satuan', 'Satuan')}
       <label class="f">Tipe<select id="b_tipe">${['STOK', 'MENU', 'JASA'].map(t => `<option ${t === b.tipe ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       ${fl('min_stok', 'Stok Minimum', 'number')}${fl('supplier', 'Supplier Utama')}
       <label class="f">Aktif<select id="b_aktif"><option ${b.aktif !== 'TIDAK' ? 'selected' : ''}>YA</option><option ${b.aktif === 'TIDAK' ? 'selected' : ''}>TIDAK</option></select></label></div>
       <div class="acts" style="margin-top:16px"><button class="btn" id="bs">Simpan</button></div>`);
+    const dl = () => $('#dlSub', m).innerHTML = [...new Set(data.filter(x => x.ku === $('#b_ku', m).value).map(x => x.ks))].sort().map(k => `<option value="${esc(k)}">`).join('');
+    $('#b_ku', m).onchange = () => { $('#b_ks', m).value = ''; dl(); }; dl();
     $('#bs', m).onclick = () => busy($('#bs', m), async () => {
-      const o = {}; ['kode', 'nama', 'merek', 'kategori', 'stasiun', 'satuan', 'tipe', 'min_stok', 'supplier', 'aktif'].forEach(k => o[k] = $('#b_' + k, m).value);
+      const o = {}; ['kode', 'nama', 'merek', 'stasiun', 'satuan', 'tipe', 'min_stok', 'supplier', 'aktif'].forEach(k => o[k] = $('#b_' + k, m).value);
+      if (!$('#b_ks', m).value.trim()) throw new Error('Sub Kategori wajib diisi');
+      o.kategori = $('#b_ku', m).value + ' / ' + $('#b_ks', m).value.trim();
       if (b.harga) o.harga = b.harga; // harga lama di Sheet tidak ikut terhapus
       await api('saveBarang', o); closeModal(); toast('Barang disimpan'); reload();
     });
@@ -1314,6 +1376,7 @@ async function pgBarang(el) {
         const items = aoa.slice(hr + 1).map(r => { const o = {}; h.forEach((k, i) => o[k === 'nama_barang' ? 'nama' : k] = r[i]); return o; })
           .map(o => { if (!o.kode && String(o.nama).includes('|')) { const p = String(o.nama).split('|').map(s => s.trim()); o.kode = p[0]; o.nama = p[1]; o.merek = o.merek || p[2]; } return o; })
           .filter(o => o.kode && o.nama)
+          .map(o => { const u = String(o.kategori || '').trim(), x = String(o.sub_kategori || '').trim(); if (x && KU.includes(u)) o.kategori = u + ' / ' + x; return o; })
           .map(o => { const a = data.find(x => x.kode === String(o.kode).trim().toUpperCase()); return Object.assign(o, { harga: a ? a.harga : '' }); }); // harga di file diabaikan
         if (!confirm(`Import ${items.length} barang? Kode yang sudah ada akan diperbarui.`)) return;
         const r = await api('saveBarang', { items }); toast(`Import selesai: ${r.baru} baru, ${r.diubah} diperbarui`); reload();
